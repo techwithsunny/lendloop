@@ -446,7 +446,9 @@ present; it runs in the test command.
   after sign-in.
 - After sign-in the user lands on `/app` (`signInFallbackRedirectUrl`). Phase 7 tests a sign-in link
   with `redirect_url=https://example.org`: the pass result is landing on `/app` or another page of
-  this site. Nothing is claimed in the README before that test.
+  this site. Run 16 Dec 2026 with example.com: it did not go to the outside site, which is the
+  point of the test, but it did not land on `/app` either. It stopped on a Clerk page that says it
+  cannot redirect (SECURITY.md, "Browser pass").
 - No Server Actions and no route handlers. The browser talks to Convex over its own connection with
   a bearer token, not a cookie.
 

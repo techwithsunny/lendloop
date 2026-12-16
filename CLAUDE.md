@@ -1,8 +1,7 @@
 # lendloop
 
-A take-home assignment: a neighborhood tool-lending board. Sunny hands it in as a job application for a
-security-minded full-stack role, and the next step is an interview that walks through this code. So the
-bar is: correct, small, tested, and explainable line by line. This repo will be made public.
+A take-home assignment: a neighborhood tool-lending board, built to the brief in `BRIEF.md`. The bar
+is: correct, small, tested, and explainable line by line. This repo will be made public.
 
 ## Read first
 
@@ -27,8 +26,7 @@ Ask before any dependency outside that list, including test tools, UI kits and C
 - No secret in code, in a workflow export, in a commit message or in a doc. `.env.example` has empty values.
 - Other candidates' LendLoop repos are public on GitHub. Don't copy from them and don't open them while
   writing code.
-- Nothing about the application itself (salary, email drafts, strategy) goes in this repo. That lives in
-  the notes folder.
+- Only the project goes in this repo. Anything else lives in the notes folder.
 - The README is read by the people grading. Write it last, from tested facts, in plain words.
 
 ## Commands

@@ -6,11 +6,11 @@ or declines. n8n sends a notification when a request changes and a reminder when
 Next.js 16 (App Router), TypeScript strict, Clerk, Convex, n8n in Docker. The assignment is in
 [BRIEF.md](BRIEF.md).
 
-> **Checked so far:** the access rules in Convex by automated tests (116 tests in the repo), both
-> automations (four workflow files) against a real n8n and a real local Convex, and install, lint,
-> typecheck, tests and build on a fresh clone.
-> **Not yet checked:** the pages in a browser with a real Clerk application. The Clerk steps below
-> come from Clerk's and Convex's documentation.
+> **How it was checked:** the access rules in Convex by automated tests (116 tests in the repo), both
+> automations (four workflow files) against a real n8n and a real local Convex, install, lint,
+> typecheck, tests and build on a fresh clone, and the main flows in a browser against a real Clerk
+> development instance as a signed-out visitor, a user and an admin. [SECURITY.md](SECURITY.md)
+> lists each control with its test, and what was not tested.
 
 ## What runs where
 
@@ -43,7 +43,13 @@ and tested on), pnpm, Docker, and a free Clerk application.
 
 2. Clerk. Create an application in the Clerk dashboard. Put its two API keys in `.env.local` as
    `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`. Then turn on Clerk's Convex
-   integration and copy the Frontend API URL it shows. You need it in step 4.
+   integration (for the development instance) and copy the Frontend API URL it shows. You need it
+   in step 4.
+
+   Optional, for first names: in the Clerk dashboard under Sessions, customize the session token
+   with `{ "given_name": "{{user.first_name}}" }`. In the development instance tested, users
+   otherwise appeared as "Neighbor". The app uses the token's `name`, then `given_name`, and
+   stores it when it first creates the user's row. Existing users are unchanged.
 
 3. Convex. Start it and leave it running. The first time it asks whether to log in: choose
    "Start without an account (run Convex locally)".

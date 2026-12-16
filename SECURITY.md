@@ -180,6 +180,9 @@ timed out), so the receiving side removes repeats where it can.
 - `.env.example` has names and empty values. `.env*` is gitignored.
 - Not enforced by this repo: a pre-push secret scan runs from a git hook on the author's machine.
   A fresh clone doesn't get it, and there is no CI.
+- The git history was scanned with gitleaks on 16 Dec 2026 (run: 18 commits, no leaks found). The
+  three long random-looking strings in it are test values: a fixed HMAC example, the HMAC of a
+  fixed body with an empty key, and a planted fake secret the workflow checker must catch.
 
 ## Browser
 
@@ -224,23 +227,71 @@ timed out), so the receiving side removes repeats where it can.
   convex-test and @edge-runtime/vm. Nothing else.
 - Lockfile committed, runtime dependencies at exact versions. n8n's image is pinned to 3.6.4 and bound to `127.0.0.1`.
 
+## Browser pass (run, 16 Dec 2026)
+
+A production build (`pnpm build`, `pnpm start`) on localhost, a real Clerk development instance with
+its Convex integration on, the local Convex deployment, and four Clerk test users. Nothing here is
+an automated test; it is what happened on that day.
+
+- **Headers as they arrive:** `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS and the
+  policy are on the response, and there is no `X-Powered-By`. Two requests got two different
+  nonces, and all 16 script tags on the home page carried their request's nonce. The browser
+  console showed no policy violation on any page.
+- **Signed out:** `/app` and `/app/admin` redirect to Clerk's sign-in. After sign-out,
+  `/app/listings` does too.
+- **User flows:** list a tool, request it from a second account, approve, mark returned. A tool
+  named `<img src=x onerror=…>` with a `<script>` description: the name showed as text on the
+  board, the listings, both request lists and the admin loan list, the description on the board
+  and the listings. No script ran and no element was added.
+- **Reminder line:** with a reminder row added by hand to the local database, the owner's, the
+  borrower's and the admin's list each showed "Reminder sent today" on that loan.
+- **Admin:** a user who opens `/app/admin` sees the not-found page (the HTTP status is 200; the
+  page reads the caller's role and shows not-found, and the admin functions refuse on their own,
+  below). After `admin:grantAdmin` from the CLI the
+  same account sees the page, and its trusted-lender switch and loan filter work.
+- **Calling Convex directly**, over HTTP, without the UI:
+  - no token, valid arguments: `tools:list`, `tools:listMine`, `tools:create`, `requests:create`
+    and `admin:listUsers` answer `UNAUTHENTICATED`; `tools:listPublic` answers with `name` and
+    `category` only.
+  - the borrower's token: `tools:update` and `tools:remove` on the owner's tool, and
+    `requests:approve` and `requests:markReturned` on the borrower's own request, answer
+    `NOT_FOUND`. All five public admin functions answer `NOT_FOUND`. `admin:grantAdmin`,
+    `outbox:claim` and `reminders:claimOverdue` answer "Could not find public function".
+  - the owner's token: `requests:approve` on a loan already returned answers `CONFLICT`.
+  - bad input with the borrower's token: a second pending request for the same tool (`CONFLICT`);
+    end before start, past dates, 30 February, a year-long loan and a 2,000-character name
+    (`INVALID`); an extra `ownerId` or `role` field is refused by the argument validator.
+  - broken tokens: a changed signature, `alg: none`, the subject swapped to another user with the
+    old signature, and a token 75 seconds old are all refused by Convex.
+  - afterwards the roles and tools in the database were unchanged.
+- **The two n8n endpoints:** no signature and a wrong signature get 401; GET gets 404.
+- **Redirect after sign-in:** signing in at Clerk with `redirect_url=https://example.com/…` did
+  not go to example.com. It stopped on a Clerk page saying "You are signed in, but Clerk cannot
+  redirect to your application". A sign-in that starts from `/app` comes back to `/app`.
+- **The token:** in this instance a session token had `aud: "convex"`, the instance's issuer, 60
+  seconds between issue and expiry, and no name or email claim. Three users created then are
+  "Neighbor". After the optional `given_name` claim from the README was added, a new user with a
+  first name got it as display name. Rows that exist are never changed.
+- **Error text:** the local Convex deployment sends a stack trace with file names in an error
+  response. Convex's error-handling docs say a production deployment redacts a server error to
+  the function name and a generic "Server Error", with no stack trace, and still sends a
+  `ConvexError`'s data, which here is the error code. Not run here, because there is no production
+  deployment.
+- **Clerk's session cookie** (`__session`) can be read by script on the page. That is how Clerk
+  works. React's escaping keeps injected text from becoming script, and the script policy is the
+  second layer. A script that does run on the page could read it.
+
 ## Not tested
 
 These are written down so nobody reads them as claims.
 
-- **Nothing has been checked in a browser yet.** That covers: sign-in and sign-out, the `/app`
-  redirect for a signed-out visitor, the nonce reaching every script on a running server, and the
-  headers as a browser receives them. The policy text and the header list are tested; their arrival
-  is not.
-- **Redirect after sign-in.** Clerk checks `redirect_url` against `allowedRedirectOrigins`. Its
-  default list was read on Clerk's main branch, not at the pinned version. No off-site
-  `redirect_url` has been tried.
-- **What Clerk puts in the token.** Convex uses the token's issuer and subject to tell users apart, and its name for the display
-  name. Which other claims
-  are there by default was not settled by the docs, and no real token has been decoded.
+- **Google sign-in.** Only email and password sign-in was run. The policy has not been tried
+  against Google's redirect.
+- **Browsers.** The browser pass used one Chromium. No other browser was tried.
+- **A production Clerk instance.** Everything ran against a development instance on localhost.
+  Production uses different cookies and domains.
 - **next 16.5.2**, a security release, is not installed: pnpm's 24-hour release-age guard refused
   it on 16 Dec 2026.
-- **Git history** has not been scanned for secrets with a dedicated tool.
 
 ## Known gaps that are decisions
 
@@ -254,7 +305,8 @@ These are written down so nobody reads them as claims.
 - Styles are allowed inline by the CSP, because of Clerk.
 - A paged query reads the over-long range before it refuses it. Convex's own per-query read limits
   bound that.
-- Display names are not unique. Notifications carry the user ID as well.
+- Display names are not unique. Notifications carry the user ID as well. With Clerk's default
+  token in the instance tested, every user was "Neighbor" (see the browser pass).
 - The overdue endpoint checks a cursor's type and length, not that it is one Convex issued. A
   correctly signed call with a made-up cursor is answered 500 by Convex ("Failed to parse cursor")
   and claims nothing (run, 16 Dec 2026). n8n only sends back the cursor Convex gave it. The same

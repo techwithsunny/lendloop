@@ -8,7 +8,7 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 
 ## Phase 0 — Spec and accounts
 
-**Status:** [~] Spec done 16 Dec 2026. Waiting on Sunny for the Clerk application.
+**Status:** [x] Done 16 Dec 2026.
 
 **Goal:** A written spec that answers every open question below, and a working Clerk application.
 
@@ -23,11 +23,11 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 - [x] Spec reviewed twice (6 high and 10 medium, then 2 high and 3 medium), every one fixed in docs/SPEC.md
 - [x] ARCHITECTURE.md, DATABASE.md and ERROR-HANDLING.md filled in from the spec
 - [x] `.env.example` lists every variable with an empty value; `.env.local` exists, mode 600, gitignored
-- [ ] Clerk application created, its Convex integration activated, keys in `.env.local`
+- [x] Clerk application created, its Convex integration activated, keys in `.env.local` (16 Dec 2026)
 
 ## Phase 1 — Skeleton and auth
 
-**Status:** [~] Code and tests done. The header check on a running server waits for Clerk keys.
+**Status:** [x] Done 16 Dec 2026.
 
 **Goal:** A visitor can sign in with Clerk and Convex knows who they are.
 
@@ -42,11 +42,11 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 **Done when:**
 - [x] A test calls a protected function with no identity and it throws (`convex/access.test.ts`, which also fails if a new public function isn't listed)
 - [x] A test calls an admin function as a normal user and it throws (`convex/admin.test.ts`)
-- [ ] Response headers on `/` show the CSP and the other headers listed in SECURITY.md. The policy text is unit tested (`lib/csp.test.ts`); the check against a running server needs Clerk keys.
+- [x] Response headers on `/` show the CSP and the other headers listed in SECURITY.md (unit tested in `lib/csp.test.ts`; seen on a running server 16 Dec 2026)
 
 ## Phase 2 — Listings and the public page
 
-**Status:** [~] Code and tests done. The browser check waits for Clerk keys.
+**Status:** [x] Done. Seen in a browser 16 Dec 2026 (SECURITY.md, "Browser pass").
 
 **Depends on:** Phase 1 (ownership needs identity).
 
@@ -60,11 +60,11 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 **Done when:**
 - [x] A test proves user A cannot edit or delete user B's listing (`convex/tools.test.ts`)
 - [x] A test proves the public query's result has exactly two fields per tool (same file; the `returns` validator also rejects a third)
-- [ ] The public page works signed out; the app pages redirect to sign-in. `tools.listPublic` is tested with no identity; the redirect needs Clerk keys to see.
+- [x] The public page works signed out; the app pages redirect to sign-in (`tools.listPublic` is tested with no identity; the redirect seen in a browser 16 Dec 2026)
 
 ## Phase 3 — Borrow requests and loans
 
-**Status:** [~] Code and tests done. The browser check waits for Clerk keys.
+**Status:** [x] Done. Seen in a browser 16 Dec 2026 (SECURITY.md, "Browser pass").
 
 **Depends on:** Phase 2.
 
@@ -83,7 +83,7 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 
 ## Phase 4 — Admin
 
-**Status:** [~] Code and tests done. The browser check waits for Clerk keys.
+**Status:** [x] Done. Seen in a browser 16 Dec 2026 (SECURITY.md, "Browser pass").
 
 **Depends on:** Phase 3.
 
@@ -115,7 +115,7 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 
 ## Phase 6 — n8n: overdue reminders
 
-**Status:** [~] Code and tests done, and run against real n8n 3.6.4 and a real local Convex deployment, 16 Dec 2026. The browser check of the reminder line waits for Clerk keys.
+**Status:** [x] Done 16 Dec 2026. Run against real n8n 3.6.4 and a real local Convex deployment.
 
 **Depends on:** Phase 5 (same signing code, other direction).
 
@@ -131,12 +131,13 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 - [x] Posting the same write-back twice leaves one reminder record (test)
 - [x] Fetching the overdue list twice in one day returns each loan once (test; also seen for real: the workflow ran once a minute for several minutes and reminded each loan once)
 - [x] Both endpoints reject an unsigned call (test; also seen for real with the secret removed: the run failed at the fetch and the error workflow recorded it)
-- [ ] A loan shows its last reminder in the app (the three lists return it and the text is tested; not yet seen in a browser)
+- [x] A loan shows its last reminder in the app (the three lists return it and the text is tested; seen in a browser 16 Dec 2026 with a reminder row added by hand to the local database)
 
 ## Phase 7 — Hardening, docs, hand-in
 
-**Status:** [~] Review, security pass, README and fresh-clone test done. The browser click-through
-waits for a Clerk application.
+**Status:** [~] Review, security pass, README, fresh-clone test and browser pass done. The Next.js
+security update is left. One browser result differs from the spec: an off-site `redirect_url` was
+not followed, but the visitor ended on a Clerk page, not on `/app`.
 
 **Depends on:** all of the above.
 
@@ -151,10 +152,11 @@ waits for a Clerk application.
 **Done when:**
 - [x] Lint, typecheck and all tests pass on a fresh clone (16 Dec 2026; `pnpm build` too, once
       `pnpm convex` has written the Convex address)
-- [ ] Every "Done when" above still passes: the ones backed by tests do; the browser ones are open
-- [ ] Every claim in the README was checked against the code on the day it was written: done for
-      everything but the Clerk dashboard steps and what the pages do in a browser
-- [ ] Repo history scanned for secrets before it is made public
+- [x] Every "Done when" above still passes: tests, and the browser pass of 16 Dec 2026 (SECURITY.md)
+- [x] Every claim in the README was checked against the code on the day it was written, the Clerk
+      steps and the pages included (16 Dec 2026)
+- [x] Repo history scanned for secrets (gitleaks, 16 Dec 2026: 18 commits, no leaks). Scan again
+      on the day it is made public.
 - [ ] next and eslint-config-next moved to 16.5.2, checks run again
 
 ## Sequencing rationale
