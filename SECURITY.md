@@ -9,7 +9,7 @@ Status: **built**, 16 Dec 2026. Each control below names where it lives and what
 
 Anything with no test and no run is under [Not tested](#not-tested), not here.
 
-Pinned versions: next 16.5.1, @clerk/nextjs 7.15.1, convex 1.51.2, n8n 3.6.4. The reasoning behind
+Pinned versions: next 16.5.2, @clerk/nextjs 7.15.1, convex 1.51.2, n8n 3.6.4. The reasoning behind
 each choice is in [docs/SPEC.md](docs/SPEC.md).
 
 ## Threat model in one paragraph
@@ -225,7 +225,9 @@ timed out), so the receiving side removes repeats where it can.
 
 - The brief fixes the stack. Three test tools were added with the author's agreement: vitest,
   convex-test and @edge-runtime/vm. Nothing else.
-- Lockfile committed, runtime dependencies at exact versions. n8n's image is pinned to 3.6.4 and bound to `127.0.0.1`.
+- Lockfile committed, runtime dependencies at exact versions. pnpm's 24-hour release-age rule is
+  on; `pnpm-workspace.yaml` lists the exact versions let through early (Clerk at the start, and
+  next 16.5.2, a security release installed about 22 hours after it came out). n8n's image is pinned to 3.6.4 and bound to `127.0.0.1`.
 
 ## Browser pass (run, 16 Dec 2026)
 
@@ -285,13 +287,11 @@ an automated test; it is what happened on that day.
 
 These are written down so nobody reads them as claims.
 
-- **Google sign-in.** Only email and password sign-in was run. The policy has not been tried
-  against Google's redirect.
+- **Social sign-in.** The Clerk instance tested has email and password only; Google is switched
+  off. The policy has not been tried against any provider's redirect.
 - **Browsers.** The browser pass used one Chromium. No other browser was tried.
 - **A production Clerk instance.** Everything ran against a development instance on localhost.
   Production uses different cookies and domains.
-- **next 16.5.2**, a security release, is not installed: pnpm's 24-hour release-age guard refused
-  it on 16 Dec 2026.
 
 ## Known gaps that are decisions
 

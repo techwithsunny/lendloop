@@ -135,8 +135,7 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 
 ## Phase 7 — Hardening, docs, hand-in
 
-**Status:** [~] Review, security pass, README, fresh-clone test and browser pass done. The Next.js
-security update is left. One browser result differs from the spec: an off-site `redirect_url` was
+**Status:** [x] Done 16 Dec 2026. One browser result differs from the spec: an off-site `redirect_url` was
 not followed, but the visitor ended on a Clerk page, not on `/app`.
 
 **Depends on:** all of the above.
@@ -157,7 +156,7 @@ not followed, but the visitor ended on a Clerk page, not on `/app`.
       steps and the pages included (16 Dec 2026)
 - [x] Repo history scanned for secrets (gitleaks, 16 Dec 2026: 18 commits, no leaks). Scan again
       on the day it is made public.
-- [ ] next and eslint-config-next moved to 16.5.2, checks run again
+- [x] next and eslint-config-next moved to 16.5.2, checks run again (16 Dec 2026: lint, typecheck, 116 tests, build, headers and pages on the running build)
 
 ## Sequencing rationale
 

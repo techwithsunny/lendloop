@@ -418,8 +418,7 @@ present; it runs in the test command.
 
 ## Next.js and Clerk
 
-- next 16.5.1 (16.5.2 is a security release that pnpm's 24-hour release-age guard would not
-  install on 16 Dec 2026; it goes in before hand-in), react 19.3, @clerk/nextjs 7.15.1, convex 1.51.2, Node >= 22.12. Exact versions are
+- next 16.5.2 (a security release; the build started on 16.5.1), react 19.3, @clerk/nextjs 7.15.1, convex 1.51.2, Node >= 22.12. Exact versions are
   pinned in `package.json`.
 - Scaffold without Tailwind and without Cache Components. One `globals.css`.
 - `proxy.ts` (the Next.js 16 name for middleware) runs `clerkMiddleware` and sets a
