@@ -3,6 +3,7 @@
 import { usePaginatedQuery } from "convex/react";
 import { useState } from "react";
 import { LoadMore } from "@/components/LoadMore";
+import { RequestTool } from "@/components/RequestTool";
 import { api } from "@/convex/_generated/api";
 import { CATEGORIES } from "@/convex/schema";
 
@@ -41,6 +42,7 @@ export default function BoardPage() {
               {tool.mine ? "Yours" : `From ${tool.ownerName}`}
               {tool.ownerTrusted && " · trusted lender"}
             </p>
+            {tool.available && !tool.mine && <RequestTool toolId={tool.id} />}
           </li>
         ))}
       </ul>

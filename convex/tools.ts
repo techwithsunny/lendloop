@@ -2,11 +2,12 @@ import { paginationOptsValidator, paginationResultValidator } from "convex/serve
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { requireUser } from "./lib/auth";
 import { fail } from "./lib/errors";
 import { readPage } from "./lib/page";
 import { rateLimit } from "./lib/rateLimit";
+import { declinePending, isOnLoan } from "./lib/requests";
 import { category, condition } from "./schema";
 
 const MAX_NAME = 80;
@@ -27,15 +28,6 @@ function cleanText(fields: { name: string; description: string }) {
   if (name.length < 1 || name.length > MAX_NAME) fail("INVALID");
   if (description.length > MAX_DESCRIPTION) fail("INVALID");
   return { name, description };
-}
-
-// A tool is available when nobody has it: it has no approved request.
-async function isAvailable(ctx: QueryCtx, toolId: Id<"tools">) {
-  const loan = await ctx.db
-    .query("requests")
-    .withIndex("by_tool_status", (q) => q.eq("toolId", toolId).eq("status", "approved"))
-    .first();
-  return loan === null;
 }
 
 // The caller's own live tool. Someone else's tool, a removed one and a missing one all give the
@@ -61,7 +53,7 @@ export const listPublic = query({
     );
     const page = [];
     for (const tool of result.page) {
-      if (await isAvailable(ctx, tool._id)) {
+      if (!(await isOnLoan(ctx, tool._id))) {
         page.push({ name: tool.name, category: tool.category });
       }
     }
@@ -103,7 +95,7 @@ export const list = query({
         // Other people appear by display name only.
         ownerName: owner?.displayName ?? "Neighbor",
         ownerTrusted: owner?.trustedLender ?? false,
-        available: await isAvailable(ctx, tool._id),
+        available: !(await isOnLoan(ctx, tool._id)),
         mine: tool.ownerId === user._id,
       });
     }
@@ -132,7 +124,7 @@ export const listMine = query({
         category: tool.category,
         condition: tool.condition,
         description: tool.description,
-        available: await isAvailable(ctx, tool._id),
+        available: !(await isOnLoan(ctx, tool._id)),
       });
     }
     return { ...result, page };
@@ -180,6 +172,8 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     const tool = await requireOwnTool(ctx, args.toolId);
     await ctx.db.patch("tools", tool._id, { removedAt: Date.now() });
+    // Nobody can be left waiting on a tool that is gone. A loan already approved stays as it is.
+    await declinePending(ctx, tool._id);
     return null;
   },
 });

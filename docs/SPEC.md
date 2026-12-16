@@ -77,7 +77,8 @@ requests: {                           // one row is a borrow request; once appro
   startDate: v.string(),              // "YYYY-MM-DD", inclusive
   endDate: v.string(),                // "YYYY-MM-DD", inclusive
   status: v.union("pending", "approved", "declined", "cancelled", "returned"),
-}  // indexes by_borrower [borrowerId], by_owner [ownerId], by_tool_status [toolId, status],
+}  // indexes by_borrower [borrowerId], by_borrower_status [borrowerId, status], by_owner [ownerId],
+   //         by_tool_status [toolId, status],
    //         by_status_end [status, endDate]
 
 outbox: {                             // one row per notification event owed to n8n
@@ -123,6 +124,7 @@ No email address is stored anywhere. No Clerk identifier is sent to any browser.
   both ends; the longest is 30 days counting both.
 - A loan is **overdue** when `status = approved` and `endDate < today (UTC)`.
 - Caps: 50 live tools per owner, 20 pending requests per borrower, 20 pending requests per tool.
+  A person has at most one pending request per tool, so nobody can fill a tool's queue alone.
 - Every list is paginated, 50 rows a page, with a "Load more" button. Nothing is silently cut off.
 
 ## Request state machine
@@ -143,7 +145,8 @@ decline that tool's pending requests (at most 20, by the per-tool cap). An admin
 decline, approve or return someone else's request.
 
 Creating a request is rejected when: the tool is removed or missing (`NOT_FOUND`), the caller owns
-the tool, the tool has an approved loan, a date is not a real day, `endDate < startDate`,
+the tool, the tool has an approved loan, the caller already has a pending request on it
+(`CONFLICT`), a date is not a real day, `endDate < startDate`,
 `startDate < today (UTC)`, the range is longer than 30 days, or a cap or rate limit is hit.
 
 Approving is rejected when the tool already has an approved loan (`CONFLICT`) or the request's

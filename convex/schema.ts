@@ -62,6 +62,7 @@ export default defineSchema({
     status: requestStatus,
   })
     .index("by_borrower", ["borrowerId"])
+    .index("by_borrower_status", ["borrowerId", "status"])
     .index("by_owner", ["ownerId"])
     .index("by_tool_status", ["toolId", "status"])
     .index("by_status_end", ["status", "endDate"]),

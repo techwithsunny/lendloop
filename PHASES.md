@@ -64,7 +64,7 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 
 ## Phase 3 — Borrow requests and loans
 
-**Status:** [ ] Not started
+**Status:** [~] Code and tests done. The browser check waits for Clerk keys.
 
 **Depends on:** Phase 2.
 
@@ -78,8 +78,8 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 - "My requests" and "Incoming requests".
 
 **Done when:**
-- [ ] A test for every illegal transition and every wrong-actor call
-- [ ] A test that two requests on one tool cannot both be approved
+- [x] A test for every illegal transition and every wrong-actor call (`convex/requests.test.ts`: all 20 status and move pairs, and each move tried by the other party and by a stranger)
+- [x] A test that two requests on one tool cannot both be approved (same file)
 
 ## Phase 4 — Admin
 

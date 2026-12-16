@@ -122,3 +122,13 @@ button:disabled {
 [role="alert"] {
   color: #b91c1c;
 }
+
+.actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.tag.overdue {
+  border-color: #b91c1c;
+  color: #b91c1c;
+}

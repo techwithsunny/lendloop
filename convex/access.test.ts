@@ -16,25 +16,47 @@ const QUERIES: [FunctionReference<"query", "public">, Record<string, unknown>][]
   [api.admin.listUsers, page],
   [api.tools.list, page],
   [api.tools.listMine, page],
+  [api.requests.listMine, page],
+  [api.requests.listIncoming, page],
 ];
 type Args = Record<string, unknown>;
-// Arguments are built from a real tool id, so the call gets past the validator and reaches the check.
-const MUTATIONS: [FunctionReference<"mutation", "public">, (toolId: Id<"tools">) => Args][] = [
+type Seed = { toolId: Id<"tools">; requestId: Id<"requests"> };
+// Arguments are built from real ids, so the call gets past the validator and reaches the check.
+const MUTATIONS: [FunctionReference<"mutation", "public">, (seed: Seed) => Args][] = [
   [api.users.ensure, () => ({})],
   [api.tools.create, () => tool],
-  [api.tools.update, (toolId) => ({ toolId, ...tool })],
-  [api.tools.remove, (toolId) => ({ toolId })],
+  [api.tools.update, ({ toolId }) => ({ toolId, ...tool })],
+  [api.tools.remove, ({ toolId }) => ({ toolId })],
+  [api.requests.create, ({ toolId }) => ({ toolId, startDate: "2999-01-01", endDate: "2999-01-02" })],
+  [api.requests.approve, ({ requestId }) => ({ requestId })],
+  [api.requests.decline, ({ requestId }) => ({ requestId })],
+  [api.requests.cancel, ({ requestId }) => ({ requestId })],
+  [api.requests.markReturned, ({ requestId }) => ({ requestId })],
 ];
 
-async function seedTool(t: ReturnType<typeof newTest>) {
+async function seed(t: ReturnType<typeof newTest>): Promise<Seed> {
   return await t.run(async (ctx) => {
+    const person = { role: "user", trustedLender: false } as const;
     const ownerId = await ctx.db.insert("users", {
+      ...person,
       tokenIdentifier: "https://test|owner",
       displayName: "Owner",
-      role: "user",
-      trustedLender: false,
     });
-    return await ctx.db.insert("tools", { ownerId, ...tool });
+    const borrowerId = await ctx.db.insert("users", {
+      ...person,
+      tokenIdentifier: "https://test|borrower",
+      displayName: "Borrower",
+    });
+    const toolId = await ctx.db.insert("tools", { ownerId, ...tool });
+    const requestId = await ctx.db.insert("requests", {
+      toolId,
+      ownerId,
+      borrowerId,
+      startDate: "2999-01-01",
+      endDate: "2999-01-02",
+      status: "pending",
+    });
+    return { toolId, requestId };
   });
 }
 
@@ -49,7 +71,7 @@ for (const [fn, args] of QUERIES) {
 for (const [fn, args] of MUTATIONS) {
   test(`${getFunctionName(fn)} is refused with no identity`, async () => {
     const t = newTest();
-    await expectCode(t.mutation(fn, args(await seedTool(t))), "UNAUTHENTICATED");
+    await expectCode(t.mutation(fn, args(await seed(t))), "UNAUTHENTICATED");
   });
 }
 

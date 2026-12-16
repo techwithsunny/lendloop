@@ -15,6 +15,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <strong>LendLoop</strong>
           <Link href="/app">Board</Link>
           <Link href="/app/listings">My listings</Link>
+          <Link href="/app/requests">My requests</Link>
+          <Link href="/app/incoming">Incoming</Link>
         </nav>
         <UserButton />
       </header>
