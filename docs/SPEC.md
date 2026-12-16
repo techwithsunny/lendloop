@@ -67,7 +67,8 @@ tools: {
   condition: v.union(...CONDITIONS),  // new | good | fair | worn
   description: v.string(),            // 0..500
   removedAt: v.optional(v.number()),  // soft delete, by the owner or an admin
-}  // indexes by_owner [ownerId], by_category [category]
+}  // indexes by_removed [removedAt], by_owner [ownerId, removedAt], by_category [category, removedAt]
+   // (each ends in removedAt so lists read live tools only, however many were removed)
 
 requests: {                           // one row is a borrow request; once approved it is the loan
   toolId: v.id("tools"),

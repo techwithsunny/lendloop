@@ -46,7 +46,7 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 
 ## Phase 2 — Listings and the public page
 
-**Status:** [ ] Not started
+**Status:** [~] Code and tests done. The browser check waits for Clerk keys.
 
 **Depends on:** Phase 1 (ownership needs identity).
 
@@ -58,9 +58,9 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 - All tools with availability and a category filter. "My listings".
 
 **Done when:**
-- [ ] A test proves user A cannot edit or delete user B's listing
-- [ ] A test proves the public query's result has exactly two fields per tool
-- [ ] The public page works signed out; the app pages redirect to sign-in
+- [x] A test proves user A cannot edit or delete user B's listing (`convex/tools.test.ts`)
+- [x] A test proves the public query's result has exactly two fields per tool (same file; the `returns` validator also rejects a third)
+- [ ] The public page works signed out; the app pages redirect to sign-in. `tools.listPublic` is tested with no identity; the redirect needs Clerk keys to see.
 
 ## Phase 3 — Borrow requests and loans
 

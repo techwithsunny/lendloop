@@ -135,5 +135,8 @@ Gaps that are decisions, not unfinished work:
 - A reminder can be lost for one day if n8n dies between claiming and sending. Chosen over the
   opposite failure, a repeated reminder.
 - Styles are allowed inline by the CSP, because of Clerk.
+- Paging options come from the caller. The server caps a page at 50 rows and refuses one that
+  comes back with more than 100 (`convex/lib/page.ts`), but the first read of an over-long range
+  still happens before it is refused. Convex's own per-query read limits are the bound on that.
 - Which claims Clerk puts in the Convex token by default is not settled by the docs (Clerk's and
   Convex's pages differ). A real token is decoded in Phase 1 before anything is said about it.

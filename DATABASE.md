@@ -38,8 +38,9 @@ pending requests in the same mutation; an approved loan on it stays and can stil
 | Index | Table | Why it exists |
 |---|---|---|
 | `by_token` | `users` | Find the caller's row from the token on every authenticated call. |
-| `by_owner` | `tools` | "My listings", and counting an owner's tools for the cap. |
-| `by_category` | `tools` | The category filter. |
+| `by_removed` | `tools` | All live tools, for the public list and the board. |
+| `by_owner` | `tools` | "My listings", and counting an owner's live tools for the cap. Ends in `removedAt`. |
+| `by_category` | `tools` | The category filter. Ends in `removedAt`. |
 | `by_borrower` | `requests` | "My requests", and counting pending requests for the cap. |
 | `by_owner` | `requests` | "Incoming requests". |
 | `by_tool_status` | `requests` | Does this tool have an approved loan? Which requests are pending on it? |

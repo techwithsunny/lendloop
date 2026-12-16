@@ -11,6 +11,9 @@
 import type * as admin from "../admin.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_errors from "../lib/errors.js";
+import type * as lib_page from "../lib/page.js";
+import type * as lib_rateLimit from "../lib/rateLimit.js";
+import type * as tools from "../tools.js";
 import type * as users from "../users.js";
 
 import type {
@@ -23,6 +26,9 @@ declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   "lib/auth": typeof lib_auth;
   "lib/errors": typeof lib_errors;
+  "lib/page": typeof lib_page;
+  "lib/rateLimit": typeof lib_rateLimit;
+  tools: typeof tools;
   users: typeof users;
 }>;
 

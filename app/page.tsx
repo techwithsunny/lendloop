@@ -1,5 +1,6 @@
 import { Show, SignInButton } from "@clerk/nextjs";
 import Link from "next/link";
+import { PublicTools } from "@/components/PublicTools";
 
 export default function HomePage() {
   return (
@@ -16,6 +17,7 @@ export default function HomePage() {
           Go to the board
         </Link>
       </Show>
+      <PublicTools />
     </main>
   );
 }

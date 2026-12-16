@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { internalMutation, query } from "./_generated/server";
 import { requireAdmin } from "./lib/auth";
 import { fail } from "./lib/errors";
+import { readPage } from "./lib/page";
 import { role } from "./schema";
 
 export const listUsers = query({
@@ -17,7 +18,7 @@ export const listUsers = query({
   ),
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
-    const result = await ctx.db.query("users").paginate(args.paginationOpts);
+    const result = await readPage(ctx.db.query("users"), args.paginationOpts);
     return {
       ...result,
       page: result.page.map((user) => ({

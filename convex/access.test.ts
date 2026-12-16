@@ -2,23 +2,44 @@ import { getFunctionName } from "convex/server";
 import type { FunctionReference } from "convex/server";
 import { expect, test } from "vitest";
 import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { expectCode, newTest } from "./test.helpers";
 import { modules } from "./test.setup";
 
 const page = { paginationOpts: { numItems: 50, cursor: null } };
+const tool = { name: "Drill", category: "other", condition: "good", description: "" } as const;
 
 // Every public function that needs a signed-in caller, with arguments that pass its validator.
 // A new public function must be added here or to OPEN, or the last test fails.
 const QUERIES: [FunctionReference<"query", "public">, Record<string, unknown>][] = [
   [api.users.me, {}],
   [api.admin.listUsers, page],
+  [api.tools.list, page],
+  [api.tools.listMine, page],
 ];
-const MUTATIONS: [FunctionReference<"mutation", "public">, Record<string, unknown>][] = [
-  [api.users.ensure, {}],
+type Args = Record<string, unknown>;
+// Arguments are built from a real tool id, so the call gets past the validator and reaches the check.
+const MUTATIONS: [FunctionReference<"mutation", "public">, (toolId: Id<"tools">) => Args][] = [
+  [api.users.ensure, () => ({})],
+  [api.tools.create, () => tool],
+  [api.tools.update, (toolId) => ({ toolId, ...tool })],
+  [api.tools.remove, (toolId) => ({ toolId })],
 ];
 
+async function seedTool(t: ReturnType<typeof newTest>) {
+  return await t.run(async (ctx) => {
+    const ownerId = await ctx.db.insert("users", {
+      tokenIdentifier: "https://test|owner",
+      displayName: "Owner",
+      role: "user",
+      trustedLender: false,
+    });
+    return await ctx.db.insert("tools", { ownerId, ...tool });
+  });
+}
+
 // Public functions anyone may call, signed in or not.
-const OPEN: FunctionReference<"query", "public">[] = [];
+const OPEN: FunctionReference<"query", "public">[] = [api.tools.listPublic];
 
 for (const [fn, args] of QUERIES) {
   test(`${getFunctionName(fn)} is refused with no identity`, async () => {
@@ -27,7 +48,8 @@ for (const [fn, args] of QUERIES) {
 }
 for (const [fn, args] of MUTATIONS) {
   test(`${getFunctionName(fn)} is refused with no identity`, async () => {
-    await expectCode(newTest().mutation(fn, args), "UNAUTHENTICATED");
+    const t = newTest();
+    await expectCode(t.mutation(fn, args(await seedTool(t))), "UNAUTHENTICATED");
   });
 }
 

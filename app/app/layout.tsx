@@ -1,5 +1,6 @@
 import { UserButton } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { UserGate } from "@/components/UserGate";
 
@@ -9,11 +10,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   await auth.protect();
   return (
     <>
-      <header style={{ borderBottom: "1px solid var(--line)" }}>
-        <main style={{ display: "flex", justifyContent: "space-between", padding: "1rem" }}>
+      <header className="bar">
+        <nav>
           <strong>LendLoop</strong>
-          <UserButton />
-        </main>
+          <Link href="/app">Board</Link>
+          <Link href="/app/listings">My listings</Link>
+        </nav>
+        <UserButton />
       </header>
       <UserGate>{children}</UserGate>
     </>
