@@ -241,9 +241,6 @@ These are written down so nobody reads them as claims.
 - **next 16.5.2**, a security release, is not installed: pnpm's 24-hour release-age guard refused
   it on 16 Dec 2026.
 - **Git history** has not been scanned for secrets with a dedicated tool.
-- **A cursor that isn't one.** The overdue endpoint checks a cursor's type and length. What Convex
-  does with a string that passes both and isn't a real cursor was not tried. Only a correctly
-  signed call gets that far.
 
 ## Known gaps that are decisions
 
@@ -258,3 +255,7 @@ These are written down so nobody reads them as claims.
 - A paged query reads the over-long range before it refuses it. Convex's own per-query read limits
   bound that.
 - Display names are not unique. Notifications carry the user ID as well.
+- The overdue endpoint checks a cursor's type and length, not that it is one Convex issued. A
+  correctly signed call with a made-up cursor is answered 500 by Convex ("Failed to parse cursor")
+  and claims nothing (run, 16 Dec 2026). n8n only sends back the cursor Convex gave it. The same
+  is true of a made-up cursor on any paged query from a signed-in browser.
