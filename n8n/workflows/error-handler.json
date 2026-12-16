@@ -1,0 +1,47 @@
+{
+  "id": "lendloopErrors",
+  "name": "LendLoop: error handler",
+  "active": false,
+  "nodes": [
+    {
+      "id": "e1",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e2",
+      "name": "Record the failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// One line per failed run. A real setup would send this to whoever is on call.\nconst failure = $input.first().json;\nconst line = `Workflow \"${failure.workflow?.name}\" failed at node \"${failure.execution?.lastNodeExecuted}\" ` +\n  `(execution ${failure.execution?.id}): ${failure.execution?.error?.message}`;\nconsole.log(line);\nreturn [{ json: { failure: line } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Record the failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

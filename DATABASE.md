@@ -27,6 +27,7 @@ users 1---N requests     borrowerId: who asked
 tools 1---N requests     toolId; requests.ownerId is copied from the tool at creation
 requests 1---N reminders requestId, one per day
 users 1---N outbox       recipientId: who the notification is for
+requests 1---N outbox    requestId: which request the news is about
 ```
 
 Nothing cascades and nothing is hard-deleted. Removing a tool sets `removedAt` and declines its

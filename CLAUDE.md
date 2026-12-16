@@ -37,4 +37,5 @@ Ask before any dependency outside that list, including test tools, UI kits and C
 - `pnpm dev`: Next.js dev server
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
 
-Still to come: n8n up, workflow export.
+- `pnpm n8n`: start n8n in Docker (`docker compose up -d`). Setup steps: `n8n/README.md`
+- `node scripts/check-workflows.mjs`: check the workflow files for secrets (part of `pnpm test`)

@@ -32,7 +32,7 @@ The two HTTP endpoints answer with status codes instead: 400 bad body, 401 bad o
   `outbox.deliver`, and it records the failure on the row.
 - **Never catch a programmer error to keep going.**
 - **Never show a raw error to a user**, and never store one: `outbox.lastError` is one of
-  `HTTP <status>`, `timeout`, `network`, `gave up`. Not a response body, not a header.
+  `HTTP <status>`, `wrong reply`, `timeout`, `network`, `gave up`. Not a response body, not a header.
 - **Never treat a missing secret as "signature valid".**
 
 ## Retry and timeout policy
@@ -41,7 +41,7 @@ The two HTTP endpoints answer with status codes instead: 400 bad body, 401 bad o
 |---|---|---|---|---|
 | Query or mutation from the browser | Convex client default | Convex client | Convex client | Mutations: the client sends each once |
 | Mutation hitting a write conflict | — | Convex retries it | — | Yes, by design: it is re-run from the start |
-| `outbox.deliver` to n8n | 10 s | 5 attempts, then `failed` | 30 s, 2 min, 10 min, 30 min | No: a lost 2xx means a second mock notification. A real sender would key on `eventId` |
+| `outbox.deliver` to n8n | 10 s | 5 attempts, then `failed` | 30 s, 2 min, 10 min, 30 min | Yes, on `eventId`: n8n skips an event it has handled. Limit: two copies in the same instant |
 | n8n to `/n8n/overdue-loans` | n8n node default | 3 tries | fixed 5 s | Yes: the same run ID and cursor get the same page |
 | n8n to `/n8n/reminders` | n8n node default | 3 tries | fixed 5 s | Yes: only a claimed row changes, once |
 
@@ -81,4 +81,5 @@ button that caused it.
 - **Convex HTTP actions:** each handler checks method, type, size and signature in that order and
   returns a status code; nothing thrown reaches n8n as a stack trace.
 - **`outbox.deliver`:** catches the failed POST and settles the row.
-- **n8n:** the error workflow, set on both workflows.
+- **n8n:** the error workflow, set on the two workflows a trigger starts. The notification
+  workflow is called by the request workflow, and its failure is reported through that one.

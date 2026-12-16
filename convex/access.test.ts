@@ -15,6 +15,7 @@ const QUERIES: [FunctionReference<"query", "public">, Record<string, unknown>][]
   [api.users.me, {}],
   [api.admin.listUsers, page],
   [api.admin.listLoans, { ...page, status: "approved" }],
+  [api.admin.listFailedDeliveries, page],
   [api.tools.list, page],
   [api.tools.listMine, page],
   [api.requests.listMine, page],

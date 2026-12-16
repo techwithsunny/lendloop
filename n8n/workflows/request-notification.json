@@ -1,0 +1,330 @@
+{
+  "id": "lendloopRequest",
+  "name": "LendLoop: request notification",
+  "active": false,
+  "nodes": [
+    {
+      "id": "a1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "lendloop-request",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-request",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      }
+    },
+    {
+      "id": "a2",
+      "name": "HMAC of the raw body",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "lendloopConvexToN8n",
+          "name": "LendLoop: Convex to n8n"
+        }
+      },
+      "parameters": {
+        "action": "hmac",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "type": "SHA256",
+        "dataPropertyName": "expectedSignature",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "a3",
+      "name": "Check signature and age",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Decides whether this request really came from LendLoop. Two checks, in this order:\n// 1. the signature in the header equals the HMAC of the raw body. The node before this one\n//    computed that HMAC from the exact bytes received, with the secret from the credential;\n// 2. the body says it was sent in the last five minutes. `sentAt` is inside the signed body,\n//    so it can't be changed without breaking the signature.\nconst crypto = require('crypto');\n\nconst item = $input.first();\nconst given = Buffer.from(String(item.json.headers['x-lendloop-signature'] ?? ''), 'utf8');\nconst expected = Buffer.from(String(item.json.expectedSignature), 'utf8');\n// timingSafeEqual needs equal lengths, and takes the same time wherever the first difference is.\nlet valid = given.length === expected.length && crypto.timingSafeEqual(given, expected);\n\n// n8n's own parse of the body that was just verified.\nconst event = item.json.body;\nif (valid) {\n  valid =\n    typeof event === 'object' &&\n    event !== null &&\n    typeof event.sentAt === 'number' &&\n    Math.abs(Date.now() / 1000 - event.sentAt) <= 300;\n}\n\n// Only the verdict and, if valid, the event go on. The signature and headers stop here.\nreturn [{ json: { valid, event: valid ? event : null } }];\n"
+      }
+    },
+    {
+      "id": "a4",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "valid",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convex sends an event again when it didn't hear back, and a copied request stays valid for\n// five minutes. So an event is skipped when it was handled before, or when it is older than\n// the last news handled for the same request. What was handled is kept in this workflow's\n// static data, which n8n stores between runs.\nconst event = $input.first().json.event;\nif (typeof event.eventId !== 'string' || typeof event.requestId !== 'string' ||\n    typeof event.occurredAt !== 'number') {\n  throw new Error('Event is missing its ids');\n}\nconst memory = $getWorkflowStaticData('global');\nconst duplicate = Object.hasOwn(memory.handled ?? {}, event.eventId);\nconst last = Object.hasOwn(memory.latest ?? {}, event.requestId) ? memory.latest[event.requestId] : null;\nconst stale = last !== null && last.occurredAt > event.occurredAt;\n\nreturn [{ json: { isNew: !duplicate && !stale, event } }];\n"
+      },
+      "id": "a5",
+      "name": "Seen before?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -100
+      ]
+    },
+    {
+      "id": "a6",
+      "name": "New?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "isNew",
+              "leftValue": "={{ $json.isNew }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "lendloopNotify",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a7",
+      "name": "Send notification",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs only after the notification went out. If that step failed, nothing is remembered and\n// the retry from Convex sends it.\nconst event = $('Seen before?').first().json.event;\nconst memory = $getWorkflowStaticData('global');\nconst now = Date.now();\nmemory.handled = { ...memory.handled, [event.eventId]: now };\n// Two events for one request can be in flight together. The older one must not undo the newer.\nconst last = Object.hasOwn(memory.latest ?? {}, event.requestId) ? memory.latest[event.requestId] : null;\nif (last === null || last.occurredAt < event.occurredAt) {\n  memory.latest = { ...memory.latest, [event.requestId]: { occurredAt: event.occurredAt, at: now } };\n}\n\n// Convex gives up on an event within an hour, so two hours of memory is enough.\n// shortcut: every run rewrites both lists, fine for a few hundred events in two hours; a\n// busier board needs a store with expiry (Redis, a database table) in place of static data.\nconst recent = (at) => now - at < 2 * 60 * 60 * 1000;\nmemory.handled = Object.fromEntries(Object.entries(memory.handled).filter(([, at]) => recent(at)));\nmemory.latest = Object.fromEntries(Object.entries(memory.latest).filter(([, entry]) => recent(entry.at)));\n\nreturn [{ json: { remembered: event.eventId } }];\n"
+      },
+      "id": "a8",
+      "name": "Remember it",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -200
+      ]
+    },
+    {
+      "id": "a9",
+      "name": "Respond 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1760,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $('Seen before?').first().json.event.eventId }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "a10",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "invalid signature",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HMAC of the raw body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HMAC of the raw body": {
+      "main": [
+        [
+          {
+            "node": "Check signature and age",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check signature and age": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Seen before?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seen before?": {
+      "main": [
+        [
+          {
+            "node": "New?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New?": {
+      "main": [
+        [
+          {
+            "node": "Send notification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send notification": {
+      "main": [
+        [
+          {
+            "node": "Remember it",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember it": {
+      "main": [
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloopErrors",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

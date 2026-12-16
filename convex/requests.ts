@@ -8,7 +8,7 @@ import { daysInclusive, isRealDay, today } from "./lib/dates";
 import { fail } from "./lib/errors";
 import { readPage } from "./lib/page";
 import { rateLimit } from "./lib/rateLimit";
-import { type Actor, MAX_PENDING_PER_TOOL, isOnLoan, transition } from "./lib/requests";
+import { type Actor, MAX_PENDING_PER_TOOL, isOnLoan, recordEvent, transition } from "./lib/requests";
 import { requestStatus } from "./schema";
 
 const MAX_DAYS = 30;
@@ -44,14 +44,17 @@ export const create = mutation({
     if (mine.length >= MAX_PENDING_PER_BORROWER) fail("LIMIT");
 
     // Owner, borrower and status are set here. None of them is an argument.
-    return await ctx.db.insert("requests", {
+    const request = {
       toolId: tool._id,
       ownerId: tool.ownerId,
       borrowerId: user._id,
       startDate,
       endDate,
-      status: "pending",
-    });
+      status: "pending" as const,
+    };
+    const requestId = await ctx.db.insert("requests", request);
+    await recordEvent(ctx, "request.created", { _id: requestId, ...request });
+    return requestId;
   },
 });
 

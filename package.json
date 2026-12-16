@@ -8,8 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
-    "test": "vitest run",
-    "convex": "convex dev"
+    "test": "vitest run && node scripts/check-workflows.mjs",
+    "convex": "convex dev",
+    "n8n": "docker compose up -d"
   },
   "dependencies": {
     "@clerk/nextjs": "7.15.1",

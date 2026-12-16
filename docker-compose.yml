@@ -1,0 +1,29 @@
+# n8n for local development. Start it with:  docker compose up -d
+# Then open http://localhost:5678 and follow n8n/README.md.
+services:
+  n8n:
+    image: docker.io/n8nio/n8n:3.6.4
+    restart: unless-stopped
+    ports:
+      # Loopback only: n8n is not reachable from other machines on the network.
+      - "127.0.0.1:5678:5678"
+    environment:
+      # "Daily" must mean the same day here and in Convex, which works in UTC.
+      - GENERIC_TIMEZONE=UTC
+      - TZ=UTC
+      # Lets a Code node load Node's crypto module, for a constant-time compare. Nothing else.
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto
+      # Keep finished runs for 72 hours, not the default 14 days. A run holds the payload it got.
+      - EXECUTIONS_DATA_MAX_AGE=72
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_VERSION_NOTIFICATIONS_ENABLED=false
+    extra_hosts:
+      # So the container can reach Convex on the host. Docker Desktop has this already; Linux needs it.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      # The workflow files, read-only, so they can be imported without copying them in.
+      - ./n8n/workflows:/workflows:ro
+
+volumes:
+  n8n_data:

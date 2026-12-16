@@ -5,7 +5,7 @@ import { requireAdmin } from "./lib/auth";
 import { fail } from "./lib/errors";
 import { readPage } from "./lib/page";
 import { removeTool as removeToolRow } from "./lib/requests";
-import { role } from "./schema";
+import { eventType, role } from "./schema";
 
 export const listUsers = query({
   args: { paginationOpts: paginationOptsValidator },
@@ -95,6 +95,37 @@ export const setTrustedLender = mutation({
     if (user === null) fail("NOT_FOUND");
     await ctx.db.patch("users", user._id, { trustedLender: args.trusted });
     return null;
+  },
+});
+
+// Notifications that were given up on, so a failure is somewhere a person can see it.
+export const listFailedDeliveries = query({
+  args: { paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(
+    v.object({
+      id: v.id("outbox"),
+      type: eventType,
+      toolName: v.string(),
+      attempts: v.number(),
+      lastError: v.string(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const result = await readPage(
+      ctx.db.query("outbox").withIndex("by_status_next", (q) => q.eq("status", "failed")),
+      args.paginationOpts,
+    );
+    return {
+      ...result,
+      page: result.page.map((event) => ({
+        id: event._id,
+        type: event.type,
+        toolName: event.toolName,
+        attempts: event.attempts,
+        lastError: event.lastError ?? "unknown",
+      })),
+    };
   },
 });
 

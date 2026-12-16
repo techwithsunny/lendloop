@@ -28,6 +28,14 @@ export const requestStatus = v.union(
   v.literal("returned"),
 );
 
+export const eventType = v.union(
+  v.literal("request.created"),
+  v.literal("request.approved"),
+  v.literal("request.declined"),
+  v.literal("request.cancelled"),
+  v.literal("request.returned"),
+);
+
 export default defineSchema({
   users: defineTable({
     // "<issuer>|<subject>" from the verified token. The only key that says who someone is.
@@ -66,6 +74,25 @@ export default defineSchema({
     .index("by_owner", ["ownerId"])
     .index("by_tool_status", ["toolId", "status"])
     .index("by_status_end", ["status", "endDate"]),
+
+  // One row per notification owed to n8n. Written in the same transaction as the change it reports.
+  outbox: defineTable({
+    type: eventType,
+    requestId: v.id("requests"),
+    recipientId: v.id("users"),
+    // A snapshot taken at the event, so a later rename can't change what an old event says.
+    recipientName: v.string(),
+    toolName: v.string(),
+    startDate: v.string(),
+    endDate: v.string(),
+    status: v.union(v.literal("pending"), v.literal("delivered"), v.literal("failed")),
+    attempts: v.number(),
+    // When to try next. While a delivery is in flight it is also the lease: nobody else tries
+    // before it.
+    nextAttemptAt: v.number(),
+    // "HTTP 500", "wrong reply", "timeout", "network" or "gave up". Never a body or a header.
+    lastError: v.optional(v.string()),
+  }).index("by_status_next", ["status", "nextAttemptAt"]),
 
   // One row per user per action: how many times they did it in the current minute.
   rateLimits: defineTable({

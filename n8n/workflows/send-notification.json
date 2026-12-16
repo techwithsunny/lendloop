@@ -1,0 +1,49 @@
+{
+  "id": "lendloopNotify",
+  "name": "LendLoop: send notification",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "s1",
+      "name": "Called by the request workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "s2",
+      "name": "Mock notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// The mock notification. A real one would call a mail provider here, with event.eventId as\n// its idempotency key. If this node fails, the calling workflow fails, the webhook answers\n// with an error and Convex retries.\nconst event = $input.first().json.event;\nconst happened = {\n  'request.created': 'has a new request',\n  'request.approved': 'was approved',\n  'request.declined': 'was declined',\n  'request.cancelled': 'was cancelled by the borrower',\n  'request.returned': 'was marked returned',\n}[event.type];\nif (!happened) throw new Error('Unknown event type');\n\nconst line = `To ${event.recipient.displayName} (${event.recipient.userId}): your request for ` +\n  `${event.toolName}, ${event.startDate} to ${event.endDate}, ${happened}. [event ${event.eventId}]`;\nconsole.log(line);\nreturn [{ json: { notification: line } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Called by the request workflow": {
+      "main": [
+        [
+          {
+            "node": "Mock notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

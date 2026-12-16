@@ -1,3 +1,4 @@
+import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { today } from "./dates";
@@ -48,6 +49,43 @@ export async function transition(
     if (await isOnLoan(ctx, request.toolId)) fail("CONFLICT");
   }
   await ctx.db.patch("requests", request._id, { status: to });
+  await recordEvent(ctx, `request.${to}`, request);
+}
+
+type EventType = Doc<"outbox">["type"];
+// Who is told about each event: the person who didn't cause it.
+const TOLD: Record<EventType, "ownerId" | "borrowerId"> = {
+  "request.created": "ownerId",
+  "request.cancelled": "ownerId",
+  "request.approved": "borrowerId",
+  "request.declined": "borrowerId",
+  "request.returned": "borrowerId",
+};
+
+// Writes the notification owed for a change, in the same transaction as the change, and
+// schedules its delivery. Scheduling from a mutation is part of the transaction too, so there is
+// no change without an event and no event without a change.
+export async function recordEvent(
+  ctx: MutationCtx,
+  type: EventType,
+  request: Pick<Doc<"requests">, "_id" | "toolId" | "ownerId" | "borrowerId" | "startDate" | "endDate">,
+) {
+  const recipientId = request[TOLD[type]];
+  const recipient = await ctx.db.get("users", recipientId);
+  const tool = await ctx.db.get("tools", request.toolId);
+  const eventId = await ctx.db.insert("outbox", {
+    type,
+    requestId: request._id,
+    recipientId,
+    recipientName: recipient?.displayName ?? "Neighbor",
+    toolName: tool?.name ?? "A removed tool",
+    startDate: request.startDate,
+    endDate: request.endDate,
+    status: "pending",
+    attempts: 0,
+    nextAttemptAt: Date.now(),
+  });
+  await ctx.scheduler.runAfter(0, internal.outbox.deliver, { eventId });
 }
 
 export const MAX_PENDING_PER_TOOL = 20;

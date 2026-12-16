@@ -84,6 +84,7 @@ requests: {                           // one row is a borrow request; once appro
 outbox: {                             // one row per notification event owed to n8n
   type: v.union("request.created", "request.approved", "request.declined",
                 "request.cancelled", "request.returned"),
+  requestId: v.id("requests"),        // which request the news is about
   recipientId: v.id("users"),
   recipientName: v.string(),          // the four fields below are a snapshot taken at the event,
   toolName: v.string(),               // so a later edit can't change what an old event says
@@ -92,7 +93,8 @@ outbox: {                             // one row per notification event owed to 
   status: v.union("pending", "delivered", "failed"),
   attempts: v.number(),
   nextAttemptAt: v.number(),          // ms; also the lease while a delivery is in flight
-  lastError: v.optional(v.string()),  // "HTTP 500", "timeout" or "network". Never a body or a header.
+  lastError: v.optional(v.string()),  // "HTTP 500", "wrong reply", "timeout", "network" or "gave up".
+                                      // Never a body or a header.
 }  // index by_status_next [status, nextAttemptAt]
 
 reminders: {                          // one row per loan per day
@@ -226,17 +228,25 @@ go to the borrower.
 Payload, the whole of it, built from the outbox row's snapshot:
 
 ```json
-{ "eventId": "<outbox _id>", "type": "request.approved", "sentAt": 1797400000,
+{ "eventId": "<outbox _id>", "type": "request.approved",
+  "requestId": "<requests _id>", "occurredAt": 1797399990123, "sentAt": 1797400000,
   "recipient": { "userId": "<users _id>", "displayName": "Ada" },
   "toolName": "Cordless drill", "startDate": "2026-12-20", "endDate": "2026-12-22" }
 ```
 
-Each field is used by the notification text: `To Ada (<userId>): your request for Cordless drill,
+The text fields make the notification: `To Ada (<userId>): your request for Cordless drill,
 20 to 22 Dec, was approved. [event <eventId>]`. `userId` stands in for an address. `eventId` is
-what a real mail provider would take as its idempotency key.
+what a real mail provider would take as its idempotency key. `sentAt` is when this attempt was
+sent, in seconds, and changes on a retry. `occurredAt` is when the change happened, in
+milliseconds, and never changes.
 
-An event says what happened at that moment. Events for one request can arrive out of order after a
-retry; each text names its own event, and nothing downstream treats the latest arrival as current state.
+Events for one request can arrive out of order after a retry. n8n uses `eventId` to skip an event
+it has already handled, and `requestId` with `occurredAt` to skip one that arrives after newer news
+about the same request.
+
+Until `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_SECRET` are both set, nothing is sent and no attempt is
+used: events wait as `pending` and go out once they are. The same holds while the URL is not one
+to send to: it must be `https`, or `http` to `127.0.0.1` or `localhost` for a local n8n.
 
 Delivery (`outbox.deliver`, an internal action):
 
@@ -244,10 +254,11 @@ Delivery (`outbox.deliver`, an internal action):
    nothing, the action stops. If `attempts` is already 5: mark the row `failed` with
    `lastError: "gave up"` and return nothing. Otherwise add one to `attempts`, push `nextAttemptAt`
    60 seconds out as a lease, and return the payload with the new `attempts` number.
-2. POST to `N8N_WEBHOOK_URL` with a 10 second timeout.
+2. POST to `N8N_WEBHOOK_URL` with a 10 second timeout. Redirects are not followed.
 3. `outbox.settle` (internal mutation), given the `attempts` number from step 1. It does nothing
    unless the row is still `pending` and its `attempts` equals that number, so a slow old delivery
-   can't overwrite a newer one. 2xx marks it `delivered`. Anything else stores `lastError` and sets
+   can't overwrite a newer one. A 200 whose body is the event's ID marks it `delivered`; that is
+   what the workflow answers, so a 200 from anything else doesn't count. Anything else stores `lastError` and sets
    `nextAttemptAt` by backoff: 30 s, 2 min, 10 min, 30 min. A failure on attempt 5 marks it `failed`.
 
 A scheduled action runs at most once and is not retried by Convex (docs). So a cron job runs
@@ -261,15 +272,34 @@ after five attempts, between 43 and 50 minutes after it was created; tests use f
 
 n8n workflow `request-notification.json`:
 Webhook (POST, Raw Body, respond with a node) → Crypto (HMAC of binary `data`) → Code (constant-time
-compare, `sentAt` check) → IF valid. Invalid → Respond 401. Valid → Code (the mock notification: the
-one line above) → Respond 200.
+compare, `sentAt` check) → IF valid. Invalid → Respond 401. Valid → Code "Seen before?" → IF new.
+New → Execute Workflow `send-notification.json` (the mock notification: the one line above) → Code
+"Remember it" → Respond 200 with the event's ID. Not new → Respond 200 with the event's ID.
 
 The 200 is sent only after the notification step has succeeded. If that step fails, the run errors,
 the webhook answers 5xx, Convex retries, and the error workflow records the run. So a notification
-is retried until it is sent, and the cost is the other side of that: if the 200 itself is lost, the
-retry sends the mock line a second time. n8n does not filter repeats. Its Remove Duplicates node
-would record an event as seen before the notification was sent, and then swallow the retry of one
-that failed.
+is retried until it is sent.
+
+Repeats are filtered in the workflow. "Remember it" runs after the notification and writes the
+event's ID, and the newest `occurredAt` per request, to the workflow's static data, which n8n
+stores between runs. "Seen before?" reads it. Entries older than two hours are dropped; Convex
+gives up on an event within an hour. n8n's Remove Duplicates node isn't used because it records an
+event before the notification is sent, and would then swallow the retry of one that failed. What
+is left: two copies of one event that arrive in the same instant can both pass, because n8n has
+no lock around static data. Convex never sends two at once (the lease), so that takes a replayed
+copy racing the original.
+
+A workflow ID must be 21 characters or fewer. n8n silently doesn't save static data for a longer
+one (source: `isWorkflowIdValid`; found by running it).
+
+The notification is its own workflow so that the request workflow can keep no run data at all
+(`saveDataSuccessExecution` and `saveDataErrorExecution` are `none`). Otherwise the run history
+would hold, for every rejected request, the HMAC the Crypto node computed for a body the sender
+chose: a signing service for anyone who can read the history. Checked in n8n's database after a
+run of accepted, rejected and failing requests: no stored run holds the computed HMAC. A failure
+is still recorded by the error workflow, and the notification workflow keeps its own failed runs.
+
+Convex reads only the first few bytes of the answer, enough to compare with the event's ID.
 
 ## Workflow 2: overdue reminders (n8n to Convex)
 
@@ -353,9 +383,11 @@ n8n forces an owner sign-up on first visit (docs). Workflows are imported with `
 and published with `n8n publish:workflow --id`. The two Crypto credentials are created by hand in the
 n8n UI; the README says where.
 
-n8n keeps each execution's data, which includes the payload and the signature header. That is where
-the mock notification is read, so successful runs are kept, but only for 72 hours instead of the
-default 14 days. The payloads hold a display name, a user ID, a tool name and dates, and nothing else.
+n8n keeps the data of the notification workflow's runs, which is where the mock notification is
+read, for 72 hours instead of the default 14 days. For a run of the request workflow it keeps
+only the request as it arrived, marked deleted, and removes that within about an hour (n8n's
+default buffer). The payloads hold a display name, a user ID, a request ID, a
+tool name and dates, and nothing else.
 
 Exported JSON is committed without `pinData`, `staticData`, `shared` and `meta`. A script,
 `scripts/check-workflows.mjs`, fails if any of those keys or anything that looks like a secret is
@@ -412,8 +444,9 @@ present; it runs in the test command.
   shared counter would let anyone who can reach the port lock n8n out. The signature check runs
   before any database read, and the body is capped. In production this belongs at a gateway.
 - A reminder can be lost for one day if n8n dies between claim and send (above).
-- A duplicate mock notification is possible if n8n's 2xx is lost, or if a captured request is
-  replayed within 300 seconds. A real sender would de-duplicate on `eventId`.
+- A duplicate mock notification is possible only when two copies of one event arrive in the same
+  instant, or more than two hours apart. n8n's static data has no lock. A real sender would also
+  pass `eventId` to its mail provider as the idempotency key.
 - A write-back that fails all its tries leaves the n8n run green. The evidence is in the app
   ("Reminder not confirmed"), not in n8n.
 - Display names are not unique. Notifications carry the user ID as well for that reason.
@@ -439,7 +472,8 @@ the test was seen to fail, and the check was put back.
     end before start rejected, start yesterday rejected.
 11. Creating a request or changing its status inserts exactly one `outbox` row, with the right
     recipient and a snapshot that a later tool rename doesn't change.
-12. `outbox`: 2xx marks delivered; failures back off and end `failed` after 5 attempts; a leased row
+12. `outbox`: a 200 that names the event marks delivered, any other reply doesn't; nothing is sent
+    and no attempt is used until the URL and secret are set and the URL is https or local; failures back off and end `failed` after 5 attempts; a leased row
     is not sent twice; five deliveries that die without settling end `failed`; a late `settle` from
     an old attempt changes nothing.
 13. A signed body verifies; an unsigned, a tampered and a stale one are rejected, on Convex (tests,

@@ -95,7 +95,7 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 
 ## Phase 5 — n8n: notifications
 
-**Status:** [ ] Not started
+**Status:** [x] Done, 16 Dec 2026. Run against real n8n 3.6.4 and a real local Convex deployment.
 
 **Depends on:** Phase 3.
 
@@ -109,9 +109,9 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 - Error workflow that records failed runs.
 
 **Done when:**
-- [ ] A signed request is accepted, an unsigned one, a tampered one and a replayed old one are rejected (shown in the README with the commands)
-- [ ] With n8n stopped, the event is retried and then marked failed where someone can see it
-- [ ] `grep` over the exported JSON finds no secret
+- [x] A signed request is accepted, an unsigned one, a tampered one and a replayed old one are rejected (commands and results in `n8n/README.md`)
+- [x] With n8n stopped, the event is retried and then marked failed where someone can see it (`convex/outbox.test.ts` with a fake clock for all five attempts; the first retry was also seen for real, `n8n/README.md`; failed events are in `admin.listFailedDeliveries`)
+- [x] `grep` over the exported JSON finds no secret (`scripts/check-workflows.mjs`, run by `pnpm test`, with a test that plants secrets)
 
 ## Phase 6 — n8n: overdue reminders
 

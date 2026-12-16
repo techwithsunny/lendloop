@@ -41,7 +41,9 @@ The UI is therefore not a security boundary at all.
 - Other users are shown by display name only. No email is stored at all. No Clerk ID reaches a browser.
 - Webhook payloads carry IDs and the few fields the notification text needs. The spec gives the text
   and maps each field to it.
-- n8n stores each execution's payload and headers. Retention is cut from 14 days to 72 hours.
+- n8n stores run data for 72 hours, not the default 14 days. The request workflow stores no run
+  data, for normal or failed runs, so the HMAC computed for a rejected body never reaches the run
+  history (checked in n8n's database).
 - The overdue endpoint returns only what a reminder needs.
 - Logs and the n8n mock notification never print a secret or a full payload.
 
@@ -57,10 +59,12 @@ The UI is therefore not a security boundary at all.
   one this project tested). n8n: Crypto node, then `crypto.timingSafeEqual` in a Code node (docs and
   source; to be run in Phase 5).
 - A separate secret for each direction, so leaking one does not open the other.
-- Each event has an ID, printed in the mock notification; a real sender would use it as its
-  idempotency key. n8n does not filter repeats: its Remove Duplicates node records an event before
-  the notification is sent, so it would swallow the retry of one that failed. A repeated mock
-  notification is therefore possible and is listed as a known limit.
+- Each event has an ID. The n8n workflow remembers the IDs it has handled, after the notification
+  went out, and skips a repeat: a retry whose answer was lost, or a captured request replayed inside
+  the 300 seconds. It also skips an event older than the last one handled for the same request.
+  Checked against real n8n. Known limit: two copies arriving in the same instant can both pass.
+- Convex counts a delivery only when the answer is a 200 whose body is the event's ID. It sends only
+  to an `https` URL, or `http` on this machine, and doesn't follow redirects.
 - Reminders are claimed per loan and day when n8n fetches the overdue list, and each claim carries
   the n8n run's ID. A second run gets only unclaimed loans; a retried or replayed call gets the same
   page and claims nothing new. The write-back only updates a claimed row. Each is one Convex

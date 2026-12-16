@@ -17,6 +17,7 @@ export default function AdminPage() {
       <h1>Admin</h1>
       <Users />
       <Loans />
+      <FailedDeliveries />
     </main>
   );
 }
@@ -85,6 +86,32 @@ function Loans() {
             <strong>{loan.toolName}</strong>
             <p className="muted">
               {loan.ownerName} to {loan.borrowerName} · {loan.startDate} to {loan.endDate}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <LoadMore status={status} loadMore={loadMore} />
+    </section>
+  );
+}
+
+// Notifications that n8n never acknowledged after five tries.
+function FailedDeliveries() {
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.admin.listFailedDeliveries,
+    {},
+    { initialNumItems: 50 },
+  );
+  return (
+    <section>
+      <h2>Notifications that failed</h2>
+      {status === "Exhausted" && results.length === 0 && <p className="muted">None.</p>}
+      <ul className="rows">
+        {results.map((event) => (
+          <li key={event.id}>
+            <strong>{event.type}</strong> for {event.toolName}
+            <p className="muted">
+              {event.attempts} attempts · last error: {event.lastError}
             </p>
           </li>
         ))}
