@@ -92,7 +92,8 @@ The UI is therefore not a security boundary at all.
 
 - **XSS:** React escaping only. No `dangerouslySetInnerHTML`, no user text in `href`, `src` or `style`.
   A Content-Security-Policy with a per-request nonce and no `unsafe-inline` for scripts, built by
-  Clerk's `contentSecurityPolicy: { strict: true }` option. **Styles do keep `'unsafe-inline'`**:
+  `lib/csp.ts` and tested in `lib/csp.test.ts`. (Clerk's own strict option was read and not used:
+  it leaves `'unsafe-inline'` in `script-src` and allows hosts this app never calls.) **Styles do keep `'unsafe-inline'`**:
   Clerk's components need it (docs: "due to Clerk's usage of runtime CSS-in-JS"). Development also
   adds `'unsafe-eval'`; production does not. A nonce policy makes every page render dynamically (docs).
 - **CSRF:** the browser sends its token to Convex inside the WebSocket and as an

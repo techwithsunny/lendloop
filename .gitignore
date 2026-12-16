@@ -6,3 +6,16 @@ graphify-out/
 .DS_Store
 *.log
 .vercel/
+
+# convex local deployment state
+.convex/
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# tests
+coverage/
+
+# clerk keyless dev keys, if that mode is ever used
+.clerk/

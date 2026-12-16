@@ -362,11 +362,15 @@ present; it runs in the test command.
 - next 16.5.2, react 19.3, @clerk/nextjs 7.15.1, convex 1.51.2, Node >= 22.12. Exact versions are
   pinned in `package.json`.
 - Scaffold without Tailwind and without Cache Components. One `globals.css`.
-- `proxy.ts` (the Next.js 16 name for middleware) runs `clerkMiddleware` with
-  `contentSecurityPolicy: { strict: true }` plus `connect-src` for the Convex URL (http and ws).
-  That gives a per-request nonce, `script-src` with no `unsafe-inline`, and makes every page render
-  dynamically. `style-src` keeps `'unsafe-inline'` because Clerk's components need it (docs). Dev
-  adds `'unsafe-eval'`; production does not.
+- `proxy.ts` (the Next.js 16 name for middleware) runs `clerkMiddleware` and sets a
+  Content-Security-Policy built by `lib/csp.ts`: a per-request nonce, `script-src` with
+  `'strict-dynamic'` and no `unsafe-inline`, `connect-src` limited to this site, the Convex URL (http
+  and ws) and the Clerk host read from the publishable key. Clerk's own
+  `contentSecurityPolicy: { strict: true }` option was not used: in 7.15.1 it leaves
+  `'unsafe-inline'` in `script-src` (browsers ignore it next to a nonce, but the header says it) and
+  allows hosts this app never calls (Stripe, Google Maps, telemetry). A nonce makes every page
+  render dynamically. `style-src` keeps `'unsafe-inline'` because Clerk's components need it
+  (docs). Dev adds `'unsafe-eval'`; production does not.
 - `next.config.ts` `headers()`: `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: strict-origin-when-cross-origin`,
   `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and

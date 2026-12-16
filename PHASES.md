@@ -27,7 +27,7 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 
 ## Phase 1 — Skeleton and auth
 
-**Status:** [ ] Not started
+**Status:** [~] Code and tests done. The header check on a running server waits for Clerk keys.
 
 **Goal:** A visitor can sign in with Clerk and Convex knows who they are.
 
@@ -40,9 +40,9 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 - Security headers and CSP in place from the first page, not added at the end.
 
 **Done when:**
-- [ ] A test calls a protected function with no identity and it throws
-- [ ] A test calls an admin function as a normal user and it throws
-- [ ] Response headers on `/` show the CSP and the other headers listed in SECURITY.md
+- [x] A test calls a protected function with no identity and it throws (`convex/access.test.ts`, which also fails if a new public function isn't listed)
+- [x] A test calls an admin function as a normal user and it throws (`convex/admin.test.ts`)
+- [ ] Response headers on `/` show the CSP and the other headers listed in SECURITY.md. The policy text is unit tested (`lib/csp.test.ts`); the check against a running server needs Clerk keys.
 
 ## Phase 2 — Listings and the public page
 

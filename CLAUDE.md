@@ -33,4 +33,8 @@ Ask before any dependency outside that list, including test tools, UI kits and C
 
 ## Commands
 
-None yet. Add them here as they come to exist: dev, lint, typecheck, test, n8n up, workflow export.
+- `pnpm convex`: start the local Convex backend and push functions (keep it running)
+- `pnpm dev`: Next.js dev server
+- `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
+
+Still to come: n8n up, workflow export.
