@@ -1,11 +1,12 @@
 "use client";
 
-import { usePaginatedQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useState } from "react";
 import { LoadMore } from "@/components/LoadMore";
 import { RequestTool } from "@/components/RequestTool";
 import { api } from "@/convex/_generated/api";
 import { CATEGORIES } from "@/convex/schema";
+import { messageFor } from "@/lib/messages";
 
 type Category = (typeof CATEGORIES)[number];
 
@@ -16,9 +17,13 @@ export default function BoardPage() {
     category ? { category } : {},
     { initialNumItems: 50 },
   );
+  const me = useQuery(api.users.me, {});
+  const removeTool = useMutation(api.admin.removeTool);
+  const [error, setError] = useState("");
   return (
     <main>
       <h1>The board</h1>
+      {error && <p role="alert">{error}</p>}
       <label>
         Category{" "}
         <select value={category} onChange={(e) => setCategory(e.target.value as Category | "")}>
@@ -39,10 +44,24 @@ export default function BoardPage() {
             <span className="muted">{tool.available ? "available" : "on loan"}</span>
             <p>{tool.description}</p>
             <p className="muted">
+              {/* The badge is its own element and comes before the name. A display name can't
+                  put words there, by eye or in a screen reader. */}
+              {tool.ownerTrusted && <span className="tag trusted">Trusted lender</span>}{" "}
               {tool.mine ? "Yours" : `From ${tool.ownerName}`}
-              {tool.ownerTrusted && " · trusted lender"}
             </p>
             {tool.available && !tool.mine && <RequestTool toolId={tool.id} />}
+            {me?.role === "admin" && (
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => {
+                  setError("");
+                  removeTool({ toolId: tool.id }).catch((e) => setError(messageFor(e)));
+                }}
+              >
+                Remove listing (admin)
+              </button>
+            )}
           </li>
         ))}
       </ul>

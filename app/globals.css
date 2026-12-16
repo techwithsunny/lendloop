@@ -57,10 +57,15 @@ a:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 
-.bar nav {
-  display: flex;
+nav.bar {
+  justify-content: flex-start;
   gap: 1rem;
-  align-items: center;
+  flex-wrap: wrap;
+}
+
+.tag.trusted {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .rows {

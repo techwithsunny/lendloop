@@ -7,7 +7,7 @@ import { requireUser } from "./lib/auth";
 import { fail } from "./lib/errors";
 import { readPage } from "./lib/page";
 import { rateLimit } from "./lib/rateLimit";
-import { declinePending, isOnLoan } from "./lib/requests";
+import { isOnLoan, removeTool } from "./lib/requests";
 import { category, condition } from "./schema";
 
 const MAX_NAME = 80;
@@ -171,9 +171,7 @@ export const remove = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const tool = await requireOwnTool(ctx, args.toolId);
-    await ctx.db.patch("tools", tool._id, { removedAt: Date.now() });
-    // Nobody can be left waiting on a tool that is gone. A loan already approved stays as it is.
-    await declinePending(ctx, tool._id);
+    await removeTool(ctx, tool._id);
     return null;
   },
 });

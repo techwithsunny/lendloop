@@ -14,13 +14,14 @@ const tool = { name: "Drill", category: "other", condition: "good", description:
 const QUERIES: [FunctionReference<"query", "public">, Record<string, unknown>][] = [
   [api.users.me, {}],
   [api.admin.listUsers, page],
+  [api.admin.listLoans, { ...page, status: "approved" }],
   [api.tools.list, page],
   [api.tools.listMine, page],
   [api.requests.listMine, page],
   [api.requests.listIncoming, page],
 ];
 type Args = Record<string, unknown>;
-type Seed = { toolId: Id<"tools">; requestId: Id<"requests"> };
+type Seed = { toolId: Id<"tools">; requestId: Id<"requests">; ownerId: Id<"users"> };
 // Arguments are built from real ids, so the call gets past the validator and reaches the check.
 const MUTATIONS: [FunctionReference<"mutation", "public">, (seed: Seed) => Args][] = [
   [api.users.ensure, () => ({})],
@@ -32,6 +33,8 @@ const MUTATIONS: [FunctionReference<"mutation", "public">, (seed: Seed) => Args]
   [api.requests.decline, ({ requestId }) => ({ requestId })],
   [api.requests.cancel, ({ requestId }) => ({ requestId })],
   [api.requests.markReturned, ({ requestId }) => ({ requestId })],
+  [api.admin.removeTool, ({ toolId }) => ({ toolId })],
+  [api.admin.setTrustedLender, ({ ownerId }) => ({ userId: ownerId, trusted: true })],
 ];
 
 async function seed(t: ReturnType<typeof newTest>): Promise<Seed> {
@@ -56,7 +59,7 @@ async function seed(t: ReturnType<typeof newTest>): Promise<Seed> {
       endDate: "2999-01-02",
       status: "pending",
     });
-    return { toolId, requestId };
+    return { toolId, requestId, ownerId };
   });
 }
 

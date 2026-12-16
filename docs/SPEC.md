@@ -179,7 +179,7 @@ are not listed. The server sets them: `ownerId` and `borrowerId` from the caller
 | `requests.approve` / `decline` | mutation | owner of the tool | `requestId` | state machine |
 | `requests.cancel` | mutation | borrower | `requestId` | state machine |
 | `requests.markReturned` | mutation | owner of the tool | `requestId` | state machine |
-| `admin.listLoans` | query | admin | page | every approved or returned request |
+| `admin.listLoans` | query | admin | page, `status` (`approved` or `returned`) | loans with that status: `{ id, toolName, ownerName, borrowerName, startDate, endDate }` |
 | `admin.removeTool` | mutation | admin | `toolId` | soft delete any tool; declines pending requests |
 | `admin.setTrustedLender` | mutation | admin | `userId, trusted` | sets `trustedLender` |
 | `admin.listUsers` | query | admin | page | `{ id, displayName, role, trustedLender }` |

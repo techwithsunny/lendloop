@@ -52,8 +52,11 @@ export async function transition(
 
 export const MAX_PENDING_PER_TOOL = 20;
 
-// Called after a tool's removal has been authorized. The per-tool cap keeps this to 20 rows.
-export async function declinePending(ctx: MutationCtx, toolId: Id<"tools">) {
+// Soft-deletes a tool and declines its pending requests, so nobody is left waiting on a tool that
+// is gone. A loan already approved stays as it is. The caller has already checked that this
+// person may remove this tool. The per-tool cap keeps the loop to 20 rows.
+export async function removeTool(ctx: MutationCtx, toolId: Id<"tools">) {
+  await ctx.db.patch("tools", toolId, { removedAt: Date.now() });
   const pending = await ctx.db
     .query("requests")
     .withIndex("by_tool_status", (q) => q.eq("toolId", toolId).eq("status", "pending"))

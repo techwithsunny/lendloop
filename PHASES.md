@@ -83,15 +83,15 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 
 ## Phase 4 — Admin
 
-**Status:** [ ] Not started
+**Status:** [~] Code and tests done. The browser check waits for Clerk keys.
 
 **Depends on:** Phase 3.
 
 **Goal:** An admin can remove any listing, see all loans and mark a Trusted Lender.
 
 **Done when:**
-- [ ] Each admin function has a test as admin (allowed) and as user (rejected)
-- [ ] There is no way to become admin from the client: the test tries passing a role as an argument
+- [x] Each admin function has a test as admin (allowed) and as user (rejected) (`convex/admin.test.ts`)
+- [x] There is no way to become admin from the client: the test tries passing a role as an argument (to `users.ensure` and to `admin.setTrustedLender`; `admin.grantAdmin` is not in the public API)
 
 ## Phase 5 — n8n: notifications
 
