@@ -196,7 +196,7 @@ timed out), so the receiving side removes repeats where it can.
   of the Convex URL is used, so a bad setting can't inject a directive".
   **Styles keep `'unsafe-inline'`**, because Clerk's components need it (docs). Development adds
   `'unsafe-eval'`; production does not.
-- **Other headers:** `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS in production
+- **Other headers:** `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, HSTS in production
   (`next.config.ts`), and `frame-ancestors 'none'` in the policy.
   test: "the fixed security headers are set, and HSTS only in production", "framing, plugins, base
   and form targets are locked down".
@@ -208,9 +208,10 @@ timed out), so the receiving side removes repeats where it can.
 
 ## Abuse and limits
 
-- Creating listings and creating requests: each 10 a minute per user, counted in fixed one-minute
+- Creating listings, editing a listing and creating requests: each 10 a minute per user, counted in fixed one-minute
   windows. `convex/lib/rateLimit.ts`.
-  test: "create: the 11th in a minute is LIMIT, for that user only", "create: the 11th request in a
+  test: "create: the 11th in a minute is LIMIT, for that user only", "update: the 11th in a minute
+  is LIMIT, for that user only", "create: the 11th request in a
   minute is LIMIT".
 - Caps: 50 live listings per owner, 20 pending requests per borrower and per tool.
   test: "create: the 51st live tool is LIMIT, and removing one frees a place", and the two
@@ -227,7 +228,7 @@ timed out), so the receiving side removes repeats where it can.
   convex-test and @edge-runtime/vm. Nothing else.
 - Lockfile committed, runtime dependencies at exact versions. pnpm's 24-hour release-age rule is
   on; `pnpm-workspace.yaml` lists the exact versions let through early (Clerk at the start, and
-  next 16.5.2, a security release installed about 22 hours after it came out). n8n's image is pinned to 3.6.4 and bound to `127.0.0.1`.
+  next 16.5.2, a security release installed about 22 hours after it came out). n8n's image is pinned to 3.6.4 by digest and bound to `127.0.0.1`.
 
 ## Browser pass (run, 16 Dec 2026)
 
@@ -298,6 +299,11 @@ These are written down so nobody reads them as claims.
 - No rate limit on the two HTTP endpoints. An HTTP action gets no client address, and a shared
   counter would let anyone who can reach the port lock n8n out. The signature check runs before any
   database read, and the body is capped. In production this belongs at a gateway.
+- Reads are not rate limited, and neither are approve, decline, cancel and mark-returned (each
+  can happen once per request, and creating requests is limited). Page sizes are capped. A flood
+  of traffic is a job for the host and a gateway, not for this code.
+- Nothing is deleted on a schedule. Delivered notifications, reminder rows, removed tools and old
+  requests stay in the database. They hold a display name, a user id, a tool name and dates.
 - A reminder can be lost for one day if n8n dies between claiming and sending. If the write-back
   keeps failing, the reminder went out but stays unconfirmed. Either way nothing is sent again that
   day: chosen over the opposite failure, a repeated reminder. The app shows both as "Reminder not
