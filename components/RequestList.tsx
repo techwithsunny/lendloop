@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import type { api } from "@/convex/_generated/api";
 import { today } from "@/convex/lib/dates";
 import { messageFor } from "@/lib/messages";
+import { reminderText } from "@/lib/reminderText";
 import { LoadMore } from "./LoadMore";
 
 export type RequestRow = FunctionReturnType<typeof api.requests.listMine>["page"][number];
@@ -45,6 +46,7 @@ export function RequestList({ rows, status, loadMore, otherLabel, empty, actions
             )}
             <p className="muted">
               {otherLabel} {row.otherName} · {row.startDate} to {row.endDate}
+              {row.lastReminder && ` · ${reminderText(row.lastReminder, day)}`}
             </p>
             <div className="actions">{actions(row, run)}</div>
           </li>

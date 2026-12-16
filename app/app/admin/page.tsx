@@ -6,6 +6,8 @@ import { useState } from "react";
 import { LoadMore } from "@/components/LoadMore";
 import { api } from "@/convex/_generated/api";
 import { messageFor } from "@/lib/messages";
+import { today } from "@/convex/lib/dates";
+import { reminderText } from "@/lib/reminderText";
 
 export default function AdminPage() {
   const me = useQuery(api.users.me, {});
@@ -86,6 +88,7 @@ function Loans() {
             <strong>{loan.toolName}</strong>
             <p className="muted">
               {loan.ownerName} to {loan.borrowerName} · {loan.startDate} to {loan.endDate}
+              {loan.lastReminder && ` · ${reminderText(loan.lastReminder, today())}`}
             </p>
           </li>
         ))}

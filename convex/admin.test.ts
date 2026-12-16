@@ -132,7 +132,7 @@ test("listLoans: an admin sees loans out and loans back, never pending or declin
   expect(out.map((row) => row.id)).toEqual([outId]);
   expect(out[0]).toMatchObject({ toolName: "Drill", ownerName: "Ada", borrowerName: "Bob" });
   expect(Object.keys(out[0]).sort()).toEqual(
-    ["borrowerName", "endDate", "id", "ownerName", "startDate", "toolName"],
+    ["borrowerName", "endDate", "id", "lastReminder", "ownerName", "startDate", "toolName"],
   );
   const back = await root.as.query(api.admin.listLoans, { ...firstPage, status: "returned" });
   expect(back.page.map((row) => row.id).sort()).toEqual([...backIds].sort());

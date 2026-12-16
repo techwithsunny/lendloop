@@ -1,6 +1,9 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+// "claimed": handed to an n8n run, outcome not heard yet.
+export const reminderStatus = v.union(v.literal("claimed"), v.literal("sent"), v.literal("failed"));
+
 export const role = v.union(v.literal("user"), v.literal("admin"));
 
 export const category = v.union(
@@ -93,6 +96,16 @@ export default defineSchema({
     // "HTTP 500", "wrong reply", "timeout", "network" or "gave up". Never a body or a header.
     lastError: v.optional(v.string()),
   }).index("by_status_next", ["status", "nextAttemptAt"]),
+
+  // One row per loan per day. Its existence is what stops a second reminder that day.
+  reminders: defineTable({
+    requestId: v.id("requests"),
+    // "YYYY-MM-DD", the server's UTC day when the loan was handed to n8n.
+    day: v.string(),
+    status: reminderStatus,
+    // The n8n run that claimed it, so a retry of that run's call gets the same loans back.
+    runId: v.string(),
+  }).index("by_request_day", ["requestId", "day"]),
 
   // One row per user per action: how many times they did it in the current minute.
   rateLimits: defineTable({

@@ -8,6 +8,7 @@ import { daysInclusive, isRealDay, today } from "./lib/dates";
 import { fail } from "./lib/errors";
 import { readPage } from "./lib/page";
 import { rateLimit } from "./lib/rateLimit";
+import { lastReminder, lastReminderValidator } from "./reminders";
 import { type Actor, MAX_PENDING_PER_TOOL, isOnLoan, recordEvent, transition } from "./lib/requests";
 import { requestStatus } from "./schema";
 
@@ -96,6 +97,8 @@ const requestRow = v.object({
   startDate: v.string(),
   endDate: v.string(),
   status: requestStatus,
+  // The newest overdue reminder, for a tool that is out. Null if there was none.
+  lastReminder: lastReminderValidator,
 });
 
 async function toRow(ctx: QueryCtx, request: Doc<"requests">, otherId: Id<"users">) {
@@ -108,6 +111,7 @@ async function toRow(ctx: QueryCtx, request: Doc<"requests">, otherId: Id<"users
     startDate: request.startDate,
     endDate: request.endDate,
     status: request.status,
+    lastReminder: request.status === "approved" ? await lastReminder(ctx, request._id) : null,
   };
 }
 

@@ -21,9 +21,11 @@ Each answer names its source. "Run" means it was executed on 16 Dec 2026; "docs"
 
 1. **One laptop.** Convex runs as a local deployment (`npx convex dev`, no Convex account), n8n runs in
    Docker bound to `127.0.0.1:5678`. Convex calls n8n at `http://127.0.0.1:5678`; n8n calls Convex's
-   HTTP actions at `http://host.docker.internal:3211`. Run: a local deployment's action fetched
-   `http://127.0.0.1:5999` and got 200. Docs: a cloud deployment refuses non-public addresses, so
-   the cloud is not an option without a tunnel. Not yet run: the n8n-to-Convex leg.
+   HTTP actions at `http://host.docker.internal:3211` (the port is the one in
+   `NEXT_PUBLIC_CONVEX_SITE_URL`; 3211 is Convex's default). Run: a local deployment's action
+   fetched `http://127.0.0.1:5999` and got 200, and the n8n container reached the HTTP actions on
+   the host. Docs: a cloud deployment refuses non-public addresses, so the cloud is not an option
+   without a tunnel.
    The reviewer still needs a free Clerk application; the brief fixes Clerk and there is no way round it.
 2. **HMAC in n8n.** Webhook node with "Raw Body" on (bytes land in binary property `data`), then the
    Crypto node (v2), whose HMAC action reads that binary property and takes its secret from a Crypto
@@ -305,12 +307,21 @@ Convex reads only the first few bytes of the answer, enough to compare with the 
 
 Two Convex HTTP actions. Both: POST only, `Content-Type: application/json`, body at most 16 KiB
 (the `Content-Length` header is checked before reading and the byte length after), signature
-required. Wrong method 405, wrong type 415, too large 413, bad or stale signature 401, bad body 400.
+required. Wrong type 415, too large 413, bad or stale signature 401, bad body 400, in that order.
+A method other than POST gets 404 from Convex's router, which only knows these two routes as POST,
+before any of this code runs. With `CONVEX_INBOUND_SECRET` unset, every call gets 401.
+
+The body is read as bytes, at most 16 KiB of them, and decoded strictly: a byte-order mark is kept
+and bytes that aren't UTF-8 are refused (400). So the text that is checked against the signature
+turns back into exactly the bytes that arrived.
 
 **`POST /n8n/overdue-loans`**, body `{ "sentAt": 1797400000, "runId": "<uuid>", "cursor": null }`.
 
 `runId` is made once per n8n run. `cursor` is `null` on the first call and then whatever the last
-response returned.
+response returned. `sentAt` must fall on the server's current UTC day as well as inside the 300
+seconds: a call signed just before midnight and replayed just after would otherwise claim the new
+day's loans for a run that reminds nobody. The check is inside the mutation that claims, so the
+day can't turn between the check and the claim.
 
 `reminders.claimOverdue` (internal mutation) reads one page of 100 loans from the `by_status_end`
 index (`approved`, `endDate < day`), starting at `cursor`. `day` is the server's UTC day; the caller
@@ -342,10 +353,10 @@ What this buys:
 Each field is used by the reminder text: `To Ada (<borrowerId>): Cordless drill was due back on
 10 Dec.` `loanId` and `day` are for the write-back.
 
-**`POST /n8n/reminders`**, body `{ "sentAt": ..., "loanId": "...", "day": "2026-12-16", "status": "sent" | "failed" }`.
+**`POST /n8n/reminders`**, body `{ "sentAt": ..., "runId": "...", "loanId": "...", "day": "2026-12-16", "status": "sent" | "failed" }`.
 
-`reminders.record` (internal mutation) looks up `[loanId, day]` through the index. No row: 400, since
-that reminder was never handed out. Row is `claimed`: set the status, answer `{ "recorded": true }`.
+`reminders.record` (internal mutation) looks up `[loanId, day]` through the index. No row, or a row
+claimed by another run: 400, since that reminder was never handed out to this run. Row is `claimed`: set the status, answer `{ "recorded": true }`.
 Row is already `sent` or `failed`: change nothing, answer `{ "recorded": false }`. It never looks at
 the loan's current state, so a tool returned between the fetch and the write-back changes nothing,
 and a repeat gets the same 200.
@@ -356,15 +367,23 @@ send, or the write-back fails all its tries, the row stays `claimed`, which the 
 again. This side was chosen because a repeated reminder is the failure the brief names.
 
 n8n workflow `overdue-reminders.json`:
-Schedule Trigger (daily 09:00 UTC) → Code (make `runId`, build body string) → Crypto (HMAC of that
-string) → HTTP Request (Raw body, the same string; Retry On Fail, 3 tries, 5 s) → Split Out `loans`
-→ Code (mock reminder line; On Error: continue using error output) → Code (build write-back string
-with `sent`, or `failed` on the error branch) → Crypto → HTTP Request (same retry; On Error:
-continue) → IF `hasMore` → back to the first Code node with the new `cursor`.
+Schedule Trigger (daily 09:00 UTC) → Code "Start the run" (Convex's address, a random `runId`) →
+Code (build the body string) → Crypto (HMAC of that string) → HTTP Request (Raw body, the same
+string; Retry On Fail, 3 tries, 5 s). From there two branches, the first run to its end before the
+second starts:
+
+1. Code "Mock reminders" (one line per loan, and the write-back string with `sent`, or `failed`
+   if building that loan's reminder threw) → Crypto → HTTP Request (same retry).
+2. IF `hasMore` → Code "Next page" (same `runId`, the new `cursor`) → back to the body-building node.
+
+The page check doesn't hang off the loans, so an empty page with more to come still moves on.
 
 One loan's failed send is written back as `failed` and the rest carry on. A write-back that fails
-all its tries doesn't stop the run either; that loan stays "not confirmed" in the app. A failed
-fetch does stop the run, and the error workflow records it.
+all three tries stops the run, and the error workflow records it. The node retries as a whole, so
+every write-back in the page is sent again; one that was already recorded is answered 200 and
+changes nothing. Loans whose write-back never arrived stay `claimed`, which the app shows as
+"Reminder not confirmed". Loans on later pages were never claimed and wait for the next day's run.
+A failed fetch stops the run the same way.
 
 Error handling in n8n: `error-handler.json` starts with an Error Trigger and writes one line naming
 the workflow, the node and the execution. Both workflows name it as their error workflow. Failed
@@ -444,11 +463,19 @@ present; it runs in the test command.
   shared counter would let anyone who can reach the port lock n8n out. The signature check runs
   before any database read, and the body is capped. In production this belongs at a gateway.
 - A reminder can be lost for one day if n8n dies between claim and send (above).
+- Someone who captured a signed fetch and replays it inside the 300 seconds, on the same day, gets
+  that run's page again. If a loan on it came back in the meantime, the page reaches one loan
+  further, and that loan is claimed for the same run, which still reminds it when it gets there.
+  Nothing is lost and no reminder repeats; the replayer sees one more loan's five fields. Calls
+  travel over the loopback interface here, and over TLS in production.
+- Within one run a page is fetched once. Only the HTTP node's own retry repeats a fetch, and it
+  does so before any reminder on that page is sent. So "sent, write-back failed, fetched again,
+  sent again" can't happen inside a run.
 - A duplicate mock notification is possible only when two copies of one event arrive in the same
   instant, or more than two hours apart. n8n's static data has no lock. A real sender would also
   pass `eventId` to its mail provider as the idempotency key.
-- A write-back that fails all its tries leaves the n8n run green. The evidence is in the app
-  ("Reminder not confirmed"), not in n8n.
+- A write-back that fails all its tries stops that day's run. Loans on pages it hadn't reached get
+  no reminder until the next day.
 - Display names are not unique. Notifications carry the user ID as well for that reason.
 
 ## Acceptance criteria
@@ -478,7 +505,7 @@ the test was seen to fail, and the check was put back.
     an old attempt changes nothing.
 13. A signed body verifies; an unsigned, a tampered and a stale one are rejected, on Convex (tests,
     including the fixed vector) and on n8n (commands in the README).
-14. Both HTTP endpoints return 401 without a valid signature and 405, 413, 415 as specified.
+14. Both HTTP endpoints return 401 without a valid signature and 413, 415 as specified.
 15. `/n8n/overdue-loans`: a second run (new `runId`) on the same day gets no loan the first run
     claimed. The same call repeated (same `runId` and `cursor`) returns the same loans and adds no
     row. With 101 overdue loans, following the cursor returns all 101 once. A loan due today or in

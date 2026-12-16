@@ -57,7 +57,7 @@ The UI is therefore not a security boundary at all.
   than five minutes from its clock. Convex: `crypto.subtle.verify` in the default runtime (run: HMAC
   output matches `openssl`; that the compare is constant-time is the underlying library's claim, not
   one this project tested). n8n: Crypto node, then `crypto.timingSafeEqual` in a Code node (docs and
-  source; to be run in Phase 5).
+  source; run in Phase 5, results in `n8n/README.md`).
 - A separate secret for each direction, so leaking one does not open the other.
 - Each event has an ID. The n8n workflow remembers the IDs it has handled, after the notification
   went out, and skips a repeat: a retry whose answer was lost, or a captured request replayed inside

@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { env, internalAction, internalMutation } from "./_generated/server";
+import { readCapped } from "./lib/body";
 import { sign } from "./lib/signing";
 
 const MAX_ATTEMPTS = 5;
@@ -82,21 +83,6 @@ function destination(): { url: string; secret: string } | null {
   return { url: url.href, secret };
 }
 
-// The first part of a response body, a little past `length` characters at most. The answer
-// should be a short id, and whatever sends something else doesn't get to fill memory with it.
-async function startOf(response: Response, length: number): Promise<string> {
-  const reader = response.body?.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  while (reader && text.length <= length) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    text += decoder.decode(value, { stream: true });
-  }
-  await reader?.cancel();
-  return text;
-}
-
 // Step 2 sits between them: send the signed body to n8n. Returns null when n8n confirmed this
 // event, otherwise a short reason. The reason never contains the response body or any header.
 async function post(
@@ -117,8 +103,8 @@ async function post(
     });
     if (response.status !== 200) return `HTTP ${response.status}`;
     // The workflow answers with the id of the event it handled. Some other 200, from a proxy or
-    // a wrong address, is not a delivery.
-    return (await startOf(response, eventId.length)) === eventId ? null : "wrong reply";
+    // a wrong address, is not a delivery. An answer longer than an id isn't read to the end.
+    return (await readCapped(response.body, eventId.length)) === eventId ? null : "wrong reply";
   } catch {
     return controller.signal.aborted ? "timeout" : "network";
   } finally {

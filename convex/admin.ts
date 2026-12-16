@@ -6,6 +6,7 @@ import { fail } from "./lib/errors";
 import { readPage } from "./lib/page";
 import { removeTool as removeToolRow } from "./lib/requests";
 import { eventType, role } from "./schema";
+import { lastReminder, lastReminderValidator } from "./reminders";
 
 export const listUsers = query({
   args: { paginationOpts: paginationOptsValidator },
@@ -46,6 +47,7 @@ export const listLoans = query({
       borrowerName: v.string(),
       startDate: v.string(),
       endDate: v.string(),
+      lastReminder: lastReminderValidator,
     }),
   ),
   handler: async (ctx, args) => {
@@ -66,6 +68,7 @@ export const listLoans = query({
         borrowerName: borrower?.displayName ?? "Neighbor",
         startDate: request.startDate,
         endDate: request.endDate,
+        lastReminder: request.status === "approved" ? await lastReminder(ctx, request._id) : null,
       });
     }
     return { ...result, page };

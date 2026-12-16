@@ -7,6 +7,7 @@ and checked by importing them into that version and sending real requests (resul
 |---|---|
 | `request-notification.json` | Receives a signed event from Convex, checks it, skips a repeat, has the notification sent, answers. |
 | `send-notification.json` | Writes the mock notification. Called by the workflow above. |
+| `overdue-reminders.json` | Once a day, asks Convex for overdue loans, writes a mock reminder for each, tells Convex how it went. |
 | `error-handler.json` | Runs when another workflow fails and writes one line about it. |
 
 ## Set up
@@ -19,6 +20,7 @@ and checked by importing them into that version and sending real requests (resul
    docker compose exec n8n n8n publish:workflow --id=lendloopErrors
    docker compose exec n8n n8n publish:workflow --id=lendloopNotify
    docker compose exec n8n n8n publish:workflow --id=lendloopRequest
+   docker compose exec n8n n8n publish:workflow --id=lendloopReminders
    ```
 
    n8n takes up to half a minute to start serving a newly published workflow.
@@ -30,6 +32,17 @@ and checked by importing them into that version and sending real requests (resul
    - In Convex: `npx convex env set N8N_WEBHOOK_SECRET` (it asks for the value, so it stays out of
      your shell history).
 4. Tell Convex where n8n is: `npx convex env set N8N_WEBHOOK_URL http://127.0.0.1:5678/webhook/lendloop-request`
+
+5. For the reminders, the other direction, make a second secret. It also goes in two places:
+   - In n8n: a second **Crypto** credential, name `LendLoop: n8n to Convex`. Pick it in both
+     "Sign" nodes of the reminders workflow, save and publish.
+   - In Convex: `npx convex env set CONVEX_INBOUND_SECRET`
+6. Tell the reminders workflow where Convex is. Open its "Start the run" node and set `CONVEX_URL`
+   to the value of `NEXT_PUBLIC_CONVEX_SITE_URL` from `.env.local`, with `host.docker.internal` in
+   place of `127.0.0.1`. An address is not a secret, so it lives in the workflow.
+
+Two secrets, one per direction, so leaking one doesn't open the other. Convex refuses a reminder
+call signed with the notification secret (tested).
 
 Until both Convex variables are set, events wait in the outbox as `pending`. No attempt is used, and
 they go out within a minute of the second one being set. The URL must be `https`, or `http` to
@@ -113,10 +126,48 @@ And from a real local Convex deployment to this n8n:
 | n8n started again | `delivered` on attempt 2, picked up by the minute sweep |
 | URL set to plain `http` on another host | `pending`, 0 attempts, nothing sent |
 
+## The overdue reminders
+
+Every day at 09:00 UTC the workflow makes a random run id and calls Convex:
+
+1. `POST /n8n/overdue-loans` with `{ sentAt, runId, cursor }`. Convex answers with up to 100 loans
+   that are out and past their end date, and in the same transaction marks each as claimed for
+   today by this run.
+2. For each loan it writes the mock reminder, then `POST /n8n/reminders` with
+   `{ sentAt, runId, loanId, day, status }`. Convex takes it only from the run that was given the loan.
+3. While Convex says there are more, it asks for the next page with the same run id.
+
+Each body is built as text once, signed as that text by the Crypto node, and sent as that text, so
+the bytes that are signed are the bytes that arrive.
+
+Why a borrower gets one reminder a day, whatever n8n does:
+
+- A second run that day has another run id and is given only loans nobody has claimed.
+- A retry of the same call has the same run id and gets the same loans, with nothing new claimed.
+- A call must be signed on the day it claims for. One signed before midnight and replayed after
+  is refused.
+- The write-back only changes a claimed row, once. A repeat is answered 200 and changes nothing.
+
+The other side of that choice: if n8n dies between the claim and the reminder, or the write-back
+keeps failing, that loan gets no second try that day. The app shows it as "Reminder not confirmed", and the next day's run tries again.
+
+What a real run did on 16 Dec 2026, n8n 3.6.4 against a local Convex deployment, with throwaway
+test keys and a copy of the workflow set to run every minute:
+
+| Situation | Result |
+|---|---|
+| 3 loans overdue, 1 due today, 1 returned | 3 reminders, 3 rows `sent`, all from the first run |
+| The same workflow ran again every minute for several minutes | No further reminder, still 3 rows |
+| 101 loans overdue | 101 rows `sent` from one run, in two pages |
+| Convex's secret removed, so it answers 401 | The run failed at "Fetch overdue loans" after its retries, no row was written, and the error handler recorded the failure |
+| The write-back sent to an address that answers 404 | 3 reminders written, the run failed at "Record the reminder" after its retries, the error handler recorded it, 3 rows stayed `claimed`, and the next run reminded nobody again |
+
 ## Where to see things
 
 - The mock notification is the output of the "Mock notification" node, in a run of
   "LendLoop: send notification" under Executions.
+- A mock reminder is in the output of the "Mock reminders" node, in a run of
+  "LendLoop: overdue reminders".
 - A failure produces a run of "LendLoop: error handler", which names the workflow, the node and the
   message. A failed notification run is also in the list with its data. The error handler only
   fires for published workflows, not for manual test runs.

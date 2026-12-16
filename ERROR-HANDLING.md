@@ -24,7 +24,8 @@ Anything else thrown inside a function is a programmer error. Convex hides its m
 client outside development, which is the behaviour wanted.
 
 The two HTTP endpoints answer with status codes instead: 400 bad body, 401 bad or stale signature,
-405, 413, 415, and 500 if a secret is missing from the environment. A 401 never says which check failed.
+413 too large, 415 not JSON. A missing secret also gives 401: nothing verifies. A 401 never says
+which check failed.
 
 ## What never to do
 

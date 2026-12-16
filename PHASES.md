@@ -115,7 +115,7 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 
 ## Phase 6 — n8n: overdue reminders
 
-**Status:** [ ] Not started
+**Status:** [~] Code and tests done, and run against real n8n 3.6.4 and a real local Convex deployment, 16 Dec 2026. The browser check of the reminder line waits for Clerk keys.
 
 **Depends on:** Phase 5 (same signing code, other direction).
 
@@ -128,10 +128,10 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 - Bonus: "Reminder sent 2 days ago" on each loan.
 
 **Done when:**
-- [ ] Posting the same write-back twice leaves one reminder record (test)
-- [ ] Fetching the overdue list twice in one day returns each loan once (test)
-- [ ] Both endpoints reject an unsigned call (test)
-- [ ] A loan shows its last reminder in the app
+- [x] Posting the same write-back twice leaves one reminder record (test)
+- [x] Fetching the overdue list twice in one day returns each loan once (test; also seen for real: the workflow ran once a minute for several minutes and reminded each loan once)
+- [x] Both endpoints reject an unsigned call (test; also seen for real with the secret removed: the run failed at the fetch and the error workflow recorded it)
+- [ ] A loan shows its last reminder in the app (the three lists return it and the text is tested; not yet seen in a browser)
 
 ## Phase 7 — Hardening, docs, hand-in
 

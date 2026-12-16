@@ -207,7 +207,7 @@ test("lists: the borrower sees their requests, the owner sees incoming, a strang
   const { ada, bob, eve, insert } = await setup();
   await insert("pending");
   await insert("approved", day(-9), day(-2));
-  const keys = ["endDate", "id", "otherName", "startDate", "status", "toolName"];
+  const keys = ["endDate", "id", "lastReminder", "otherName", "startDate", "status", "toolName"];
   const mine = (await bob.as.query(api.requests.listMine, page)).page;
   const incoming = (await ada.as.query(api.requests.listIncoming, page)).page;
   for (const row of [...mine, ...incoming]) expect(Object.keys(row).sort()).toEqual(keys);
