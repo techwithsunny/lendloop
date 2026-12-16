@@ -167,6 +167,17 @@ test("create: the 11th in a minute is LIMIT, for that user only", async () => {
   await ada.as.mutation(api.tools.create, drill);
 });
 
+test("update: the 11th in a minute is LIMIT, for that user only", async () => {
+  const t = newTest();
+  const ada = await signIn(t, "Ada");
+  const bob = await signIn(t, "Bob");
+  const toolId = await ada.as.mutation(api.tools.create, drill);
+  const bobsId = await bob.as.mutation(api.tools.create, drill);
+  for (let i = 0; i < 10; i++) await ada.as.mutation(api.tools.update, { toolId, ...drill });
+  await expectCode(ada.as.mutation(api.tools.update, { toolId, ...drill }), "LIMIT");
+  await bob.as.mutation(api.tools.update, { toolId: bobsId, ...drill });
+});
+
 test("create: the 51st live tool is LIMIT, and removing one frees a place", async () => {
   const t = newTest();
   const ada = await signIn(t, "Ada");

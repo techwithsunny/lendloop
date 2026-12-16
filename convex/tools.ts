@@ -157,8 +157,11 @@ export const update = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const tool = await requireOwnTool(ctx, args.toolId);
+    const text = cleanText(args);
+    // Every edit re-runs the board query for everyone watching it, so edits are limited too.
+    await rateLimit(ctx, tool.ownerId, "tools.update");
     await ctx.db.patch("tools", tool._id, {
-      ...cleanText(args),
+      ...text,
       category: args.category,
       condition: args.condition,
     });

@@ -6,7 +6,7 @@ or declines. n8n sends a notification when a request changes and a reminder when
 Next.js 16 (App Router), TypeScript strict, Clerk, Convex, n8n in Docker. The assignment is in
 [BRIEF.md](BRIEF.md).
 
-> **How it was checked:** the access rules in Convex by automated tests (116 tests in the repo), both
+> **How it was checked:** the access rules in Convex by automated tests (117 tests in the repo), both
 > automations (four workflow files) against a real n8n and a real local Convex, install, lint,
 > typecheck, tests and build on a fresh clone, and the main flows in a browser against a real Clerk
 > development instance as a signed-out visitor, a user and an admin. [SECURITY.md](SECURITY.md)
@@ -109,7 +109,7 @@ gitignored, and an n8n workflow file refers to a credential by id and name only.
 | `pnpm convex` | Local Convex backend; pushes functions on every save |
 | `pnpm dev` | Next.js dev server |
 | `pnpm n8n` | n8n in Docker |
-| `pnpm test` | 116 tests, then a check of the workflow files for anything that looks like a secret |
+| `pnpm test` | 117 tests, then a check of the workflow files for anything that looks like a secret |
 | `pnpm lint`, `pnpm typecheck`, `pnpm build` | As named. `build` needs step 3 done first |
 
 ## Who can do what
@@ -179,6 +179,9 @@ This setup is for one laptop. Before real neighbors used it:
 
 - Convex in the cloud and n8n on a public HTTPS address, with the two endpoints behind a gateway
   that rate limits by address.
+- The site behind a CDN or gateway that absorbs floods of traffic. The limits in this repo are per
+  signed-in user and per request; nothing in application code stops a network-level flood.
+- Sign-up abuse limited in Clerk (bot protection), since every account gets its own allowance.
 - A real mail provider in place of the mock notification, with the event id as its idempotency key.
   That closes the duplicate case above.
 - The two signing secrets rotated on a schedule. Each side would accept the old and the new one

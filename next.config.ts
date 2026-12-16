@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 // carries a per-request nonce, so proxy.ts sets it.
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
+  // The policy's `frame-ancestors 'none'` does this job; this covers browsers that ignore it.
+  { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
   // HTTPS-only is meaningless on http://localhost, so it is sent in production only.
