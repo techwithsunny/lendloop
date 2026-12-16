@@ -13,7 +13,8 @@ with each access rule tested and each choice explainable.
 
 ## Current state (16 Dec 2026)
 
-Docs only. No `package.json`, no code, no remote.
+Written before any code. Phases 1 to 6 are now built from it; where the code and this file differed,
+this file was corrected. What is tested and what isn't is in [SECURITY.md](../SECURITY.md).
 
 ## Decisions on the open questions
 
@@ -214,9 +215,11 @@ Errors are `ConvexError({ code })` with one of `UNAUTHENTICATED`, `NOT_FOUND`, `
   nothing. It cannot read or change anything else. All of it needs a captured request, which on this
   setup means access to the machine's loopback traffic.
 - Convex side: `crypto.subtle.sign` and `crypto.subtle.verify` (run: output matches
-  `openssl dgst -sha256 -hmac`). A missing secret makes the endpoint answer 500 and never "valid".
+  `openssl dgst -sha256 -hmac`). A missing secret makes the endpoint answer 401, the same as a bad
+  signature, and never "valid".
 - One fixed test vector (key, body, expected hex, produced with `openssl`) is checked in the Convex
-  tests and pasted into the README's curl commands, so both sides are held to the same bytes.
+  tests. The n8n side was checked with the curl commands in `n8n/README.md`, which sign with
+  `openssl` too but use a fresh `sentAt`, so the two sides share the method, not one vector.
 
 ## Workflow 1: request notifications (Convex to n8n)
 
@@ -284,8 +287,9 @@ is retried until it is sent.
 
 Repeats are filtered in the workflow. "Remember it" runs after the notification and writes the
 event's ID, and the newest `occurredAt` per request, to the workflow's static data, which n8n
-stores between runs. "Seen before?" reads it. Entries older than two hours are dropped; Convex
-gives up on an event within an hour. n8n's Remove Duplicates node isn't used because it records an
+stores between runs. "Seen before?" reads it. Entries older than two hours are dropped; with n8n
+reachable, Convex's five attempts span about 43 minutes (a backlog or unset configuration can
+stretch that past the two hours). n8n's Remove Duplicates node isn't used because it records an
 event before the notification is sent, and would then swallow the retry of one that failed. What
 is left: two copies of one event that arrive in the same instant can both pass, because n8n has
 no lock around static data. Convex never sends two at once (the lease), so that takes a replayed
@@ -414,13 +418,15 @@ present; it runs in the test command.
 
 ## Next.js and Clerk
 
-- next 16.5.2, react 19.3, @clerk/nextjs 7.15.1, convex 1.51.2, Node >= 22.12. Exact versions are
+- next 16.5.1 (16.5.2 is a security release that pnpm's 24-hour release-age guard would not
+  install on 16 Dec 2026; it goes in before hand-in), react 19.3, @clerk/nextjs 7.15.1, convex 1.51.2, Node >= 22.12. Exact versions are
   pinned in `package.json`.
 - Scaffold without Tailwind and without Cache Components. One `globals.css`.
 - `proxy.ts` (the Next.js 16 name for middleware) runs `clerkMiddleware` and sets a
   Content-Security-Policy built by `lib/csp.ts`: a per-request nonce, `script-src` with
   `'strict-dynamic'` and no `unsafe-inline`, `connect-src` limited to this site, the Convex URL (http
-  and ws) and the Clerk host read from the publishable key. Clerk's own
+  and ws), the Clerk host read from the publishable key, and `*.protect.clerk.com` for Clerk's bot
+  check. Clerk's own
   `contentSecurityPolicy: { strict: true }` option was not used: in 7.15.1 it leaves
   `'unsafe-inline'` in `script-src` (browsers ignore it next to a nonce, but the header says it) and
   allows hosts this app never calls (Stripe, Google Maps, telemetry). A nonce makes every page

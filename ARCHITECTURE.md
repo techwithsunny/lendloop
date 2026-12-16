@@ -6,7 +6,7 @@ authorization, which lives entirely in Convex functions because a signed-in user
 directly with any arguments, and the n8n integration, where signed messages cross a boundary in both
 directions and must survive retries without losing or repeating work.
 
-This file describes the plan in [docs/SPEC.md](docs/SPEC.md). It is updated as each phase lands.
+The reasoning behind each choice is in [docs/SPEC.md](docs/SPEC.md).
 This covers what is unlikely to change; the filesystem covers the rest.
 
 ## Where it runs
@@ -18,9 +18,12 @@ Everything runs on one machine. The setting with the largest consequences is tha
 browser ──HTTP──▶ Next.js  :3000        pages and security headers only, no data access
 browser ──WebSocket + bearer token──▶ Convex  :3210     queries and mutations
 Convex  ──signed POST──▶ n8n  127.0.0.1:5678            request notifications
-n8n     ──signed POST──▶ Convex HTTP actions  :3211     overdue list, reminder write-back
+n8n     ──signed POST──▶ Convex HTTP actions  :3211*    overdue list, reminder write-back
 browser ──▶ Clerk (hosted)                               sign-in; issues the token Convex verifies
 ```
+
+\* 3210 and 3211 are Convex's defaults. If they are taken it picks others; the real ones are in
+`.env.local` as `NEXT_PUBLIC_CONVEX_URL` and `NEXT_PUBLIC_CONVEX_SITE_URL`.
 
 ## Code map
 
@@ -29,9 +32,9 @@ browser ──▶ Clerk (hosted)                               sign-in; issues t
 | `app/` | Pages. `/` is public; everything under `/app` needs a session. No Server Actions, no route handlers. |
 | `proxy.ts` | Clerk middleware and the Content-Security-Policy. Next.js 16's name for `middleware.ts`. |
 | `convex/schema.ts` | The six tables. The source of truth for data shape. |
-| `convex/lib/` | Shared rules: `auth.ts` (`requireUser`, `requireAdmin`), `transition.ts` (request state machine), `dates.ts`, `signing.ts`, `rateLimit.ts`. |
+| `convex/lib/` | Shared rules: `auth.ts` (`requireUser`, `requireAdmin`), `requests.ts` (request state machine), `dates.ts`, `signing.ts`, `rateLimit.ts`. |
 | `convex/*.ts` | One file per area: `users`, `tools`, `requests`, `admin`, `outbox`, `reminders`, `http`, `crons`. |
-| `n8n/` | Exported workflow JSON, three files. |
+| `n8n/` | Workflow JSON, four files, and the setup guide. |
 | `docker-compose.yml` | n8n, pinned, bound to localhost. |
 | `scripts/` | `check-workflows.mjs`: fails if an export holds a secret or run data. |
 
@@ -43,7 +46,7 @@ browser ──▶ Clerk (hosted)                               sign-in; issues t
 public function
   └─ requireUser(ctx) or requireAdmin(ctx)     convex/lib/auth.ts
        └─ load the row, compare its owner or borrower to the caller
-            └─ transition(...) for any request status change     convex/lib/transition.ts
+            └─ transition(...) for any request status change     convex/lib/requests.ts
 ```
 
 Identity comes only from the verified token. No function accepts a user ID or role to say who is

@@ -24,7 +24,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "// One line per failed run. A real setup would send this to whoever is on call.\nconst failure = $input.first().json;\nconst line = `Workflow \"${failure.workflow?.name}\" failed at node \"${failure.execution?.lastNodeExecuted}\" ` +\n  `(execution ${failure.execution?.id}): ${failure.execution?.error?.message}`;\nconsole.log(line);\nreturn [{ json: { failure: line } }];\n"
+        "jsCode": "// One line per failed run. A real setup would send this to whoever is on call.\n// It says where the run failed, not what the error said: an error's text comes from another\n// system and can quote the data it was handling.\nconst failure = $input.first().json;\n// A workflow that fails before it starts has no execution, so each part has a fallback.\nconst line = `Workflow \"${failure.workflow?.name ?? 'unknown'}\" failed at node \"${failure.execution?.lastNodeExecuted ?? 'unknown'}\" ` +\n  `(execution ${failure.execution?.id ?? 'none'})`;\nconsole.log(line);\nreturn [{ json: { failure: line } }];\n"
       }
     }
   ],

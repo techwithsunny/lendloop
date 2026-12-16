@@ -93,10 +93,12 @@ test("with no inbound secret set, a call signed with an empty secret is refused"
   const { t } = await overdue();
   vi.stubEnv("CONVEX_INBOUND_SECRET", "");
   const body = JSON.stringify({ sentAt: now(), runId: RUN_1, cursor: null });
-  // HMAC with an empty key can't be computed by the signer here, so send what an attacker might.
+  expect(body).toBe('{"sentAt":1800435600,"runId":"run-00000001","cursor":null}');
+  // The real HMAC of that body with an empty key, from `openssl dgst -sha256 -hmac ""`. WebCrypto
+  // refuses to load an empty key, so the signer here can't produce it.
   const response = await t.fetch(LOANS, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-LendLoop-Signature": "0".repeat(64) },
+    headers: { "Content-Type": "application/json", "X-LendLoop-Signature": "8819c1f92119b3256cb643995bb479d6f372e9463c8db61751ef1a416ff09f2b" },
     body,
   });
   expect(response.status).toBe(401);

@@ -9,7 +9,7 @@ bar is: correct, small, tested, and explainable line by line. This repo will be 
 - `BRIEF.md`: the assignment, copied from the posting. It decides scope. Don't add features it doesn't ask for.
 - `PHASES.md`: the roadmap, current phase, and the open questions the spec must answer.
 - `SECURITY.md`: the controls. Each one needs a test before it is claimed anywhere.
-- `ARCHITECTURE.md`, `DATABASE.md`, `ERROR-HANDLING.md`: blank templates until the spec is written. Fill them then.
+- `ARCHITECTURE.md`, `DATABASE.md`, `ERROR-HANDLING.md`: what was built. `docs/SPEC.md` has the reasoning.
 
 ## Stack
 

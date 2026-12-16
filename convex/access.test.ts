@@ -95,3 +95,24 @@ test("every public function is in PROTECTED or OPEN", async () => {
   }
   expect(found.sort()).toEqual(listed);
 });
+
+// A function without `args` takes anything, and one without `returns` can send back a field
+// nobody meant to send. Both are stated for every function, public or internal.
+test("every function declares what it takes and what it returns", async () => {
+  type Registered = { isQuery?: boolean; isMutation?: boolean; isAction?: boolean; exportArgs(): string; exportReturns(): string };
+  const missing: string[] = [];
+  let checked = 0;
+  for (const [path, load] of Object.entries(modules)) {
+    if (path.includes("_generated")) continue;
+    for (const [name, value] of Object.entries((await load()) as object)) {
+      const fn = value as Registered;
+      if (typeof value !== "function" || !(fn.isQuery || fn.isMutation || fn.isAction)) continue;
+      checked += 1;
+      if (JSON.parse(fn.exportArgs()).type === "any") missing.push(`${path}:${name} has no args`);
+      const returns = JSON.parse(fn.exportReturns());
+      if (returns === null || returns.type === "any") missing.push(`${path}:${name} has no returns`);
+    }
+  }
+  expect(missing).toEqual([]);
+  expect(checked).toBeGreaterThan(20);
+});

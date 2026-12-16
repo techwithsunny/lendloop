@@ -135,7 +135,8 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 
 ## Phase 7 — Hardening, docs, hand-in
 
-**Status:** [ ] Not started
+**Status:** [~] Review, security pass, README and fresh-clone test done. The browser click-through
+waits for a Clerk application.
 
 **Depends on:** all of the above.
 
@@ -148,10 +149,13 @@ Each phase ends with a PR. Nothing is "done" without the test named in its "Done
 - Fresh-clone test: follow the README from an empty folder.
 
 **Done when:**
-- [ ] Lint, typecheck and all tests pass on a fresh clone
-- [ ] Every "Done when" above still passes
-- [ ] Every claim in the README was checked against the code on the day it was written
+- [x] Lint, typecheck and all tests pass on a fresh clone (16 Dec 2026; `pnpm build` too, once
+      `pnpm convex` has written the Convex address)
+- [ ] Every "Done when" above still passes: the ones backed by tests do; the browser ones are open
+- [ ] Every claim in the README was checked against the code on the day it was written: done for
+      everything but the Clerk dashboard steps and what the pages do in a browser
 - [ ] Repo history scanned for secrets before it is made public
+- [ ] next and eslint-config-next moved to 16.5.2, checks run again
 
 ## Sequencing rationale
 

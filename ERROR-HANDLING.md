@@ -1,6 +1,6 @@
 # Error Handling
 
-The plan from [docs/SPEC.md](docs/SPEC.md). Updated as each phase lands.
+What the code does. The reasoning is in [docs/SPEC.md](docs/SPEC.md).
 
 ## Taxonomy
 

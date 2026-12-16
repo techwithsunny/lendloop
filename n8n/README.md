@@ -23,7 +23,9 @@ and checked by importing them into that version and sending real requests (resul
    docker compose exec n8n n8n publish:workflow --id=lendloopReminders
    ```
 
-   n8n takes up to half a minute to start serving a newly published workflow.
+   n8n takes up to half a minute to start serving a newly published workflow. If the import says
+   `/workflows` doesn't exist, run `docker compose restart n8n` and import again. Seen once on
+   Docker Desktop for Mac.
 3. Make one secret for this direction, for example with `openssl rand -hex 32`. It goes in two places
    and nowhere else:
    - In n8n: Credentials, new credential of type **Crypto**, name `LendLoop: Convex to n8n`, field
@@ -65,8 +67,8 @@ The signature is HMAC-SHA256 over the exact bytes of the body, as lowercase hex,
 The 200 comes after the notification step. If that step fails the answer is 500, nothing is
 remembered, Convex tries again later, and the error workflow records the failed run.
 
-What has been handled is kept in the workflow's static data for two hours. Convex stops retrying an
-event within an hour. One limit: n8n has no lock around static data, so two copies of one event
+What has been handled is kept in the workflow's static data for two hours. With n8n reachable,
+Convex's five attempts span about 43 minutes. One limit: n8n has no lock around static data, so two copies of one event
 arriving in the same instant can both be notified.
 
 Two things that are easy to break when editing:
@@ -115,7 +117,10 @@ read from n8n's database after the run.
 | That same event again with a valid type | 200 with the event's id | 1 |
 
 After those nine requests no stored run held a computed HMAC. The failed one was still recorded by
-the error handler, with the workflow, the node and the message.
+the error handler. It wrote the error's message then. It no longer does, because an error's text
+can quote the data it was handling. After that change the same failing request was sent again and
+the handler wrote `Workflow "LendLoop: request notification" failed at node "Send notification"
+(execution 66)`. n8n's own record of the handler's run still holds the error text, for 72 hours.
 
 And from a real local Convex deployment to this n8n:
 
@@ -169,7 +174,7 @@ test keys and a copy of the workflow set to run every minute:
 - A mock reminder is in the output of the "Mock reminders" node, in a run of
   "LendLoop: overdue reminders".
 - A failure produces a run of "LendLoop: error handler", which names the workflow, the node and the
-  message. A failed notification run is also in the list with its data. The error handler only
+  run. It leaves out the error's text. A failed notification run is also in the list with its data. The error handler only
   fires for published workflows, not for manual test runs.
 - n8n keeps run data for 72 hours (`EXECUTIONS_DATA_MAX_AGE` in `docker-compose.yml`). A notification
   run holds a display name, a user id, a request id, a tool name and two dates.
